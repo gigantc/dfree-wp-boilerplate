@@ -105,26 +105,54 @@ body .acf-block-form-modal{
   max-width:none !important;
 }
 
-// Block inserter preview popup
-.wp-admin .block-editor-inserter__preview-container {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+// Block inserter preview popup. The popup is an iframe, so the container is
+// styled here (admin chrome) and the example image inside it is styled below
+// (admin.css also loads in the iframe).
+.wp-admin .block-editor-inserter__preview-container{
+  width:380px;
+  background:white;
+  border-radius:8px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.15);
+}
 
-  img {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
-    object-fit: contain !important;
-    object-position: center !important;
-    border-radius: 4px;
+// shrink-wrap the preview to its content, no empty band under the image
+.wp-admin .block-editor-inserter__preview-container .block-editor-block-preview__container{
+  min-height:0px;
+  width:100%;
+}
+
+// An example block renders only block.preview.jpg (is_example); show it whole,
+// scaled to the preview width, with the preview iframe's padding removed.
+// WP sets the body min-height to the iframe height, which would keep a short image from shrinking the popup
+body.block-editor-iframe__body:has(> .is-root-container.is-preview-mode){
+  min-height:0px !important;
+  padding:0px;
+}
+.editor-styles-wrapper .is-root-container.is-preview-mode{
+  padding:0px;
+  > .wp-block[class*="acf-block-"]{
+    margin:0px;
+    > img:only-child{
+      display:block;
+      width:100%;
+      height:auto;
+      margin:0px;
+    }
   }
 }
 
-.wp-admin .block-editor-block-preview__container {
-  min-height: 400px;
-  width: 100%;
+// Static-preview blocks (editor_static_preview) render a card with a notice; in
+// the popup only the image should show.
+.editor-styles-wrapper .is-root-container.is-preview-mode .acf-static-preview{
+  padding:0px;
+  background:none;
+  .acf-static-preview__card{
+    max-width:none;
+    border:none;
+    border-radius:0px;
+    box-shadow:none;
+  }
+  .acf-static-preview__notice{ display:none; }
 }
 
 // Lucide block icons are stroke icons; the editor's default SVG fill turns them solid
