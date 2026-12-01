@@ -41,6 +41,12 @@
     pointer-events:none !important;
   }
 
+  // Except ACF's empty-block placeholder: its "Edit Block" button is the only
+  // way into the fields on a freshly inserted block.
+  .acf-block-preview .components-placeholder *{
+    pointer-events:auto !important;
+  }
+
   // Static editor preview — shown for blocks flagged "editor_static_preview" in
   // block.config.json (carousels, maps, data-driven lists that can't render
   // live). A full-width light-gray band (so the block's editor footprint is
