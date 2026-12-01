@@ -15,6 +15,8 @@ add_filter( 'rest_api_init', 'relevanssi_rest_api_disable' );
 add_action( 'switch_blog', 'relevanssi_switch_blog', 1, 2 );
 add_action( 'admin_init', 'relevanssi_admin_init' );
 add_action( 'admin_menu', 'relevanssi_menu' );
+add_action( 'admin_head', 'relevanssi_admin_icon_styles' );
+
 
 // Taking over the search.
 add_filter( 'posts_pre_query', 'relevanssi_query', 99, 2 );
@@ -23,6 +25,7 @@ add_filter( 'relevanssi_search_ok', 'relevanssi_block_on_admin_searches', 10, 2 
 add_filter( 'relevanssi_admin_search_ok', 'relevanssi_block_on_admin_searches', 10, 2 );
 add_filter( 'relevanssi_prevent_default_request', 'relevanssi_block_on_admin_searches', 10, 2 );
 add_filter( 'relevanssi_search_ok', 'relevanssi_control_media_queries', 11, 2 );
+add_filter( 'relevanssi_fallback', 'relevanssi_or_fallback', 10 );
 
 // Post indexing.
 global $wp_version;
@@ -59,6 +62,8 @@ add_filter( 'relevanssi_index_custom_fields', 'relevanssi_remove_metadata_fields
 add_filter( 'relevanssi_join', 'relevanssi_post_date_throttle_join', 1 );
 add_filter( 'relevanssi_where', 'relevanssi_post_date_throttle_where', 1 );
 add_filter( 'relevanssi_results', 'relevanssi_add_exact_match_boost', 10, 2 );
+add_filter( 'relevanssi_results', 'relevanssi_balance_search_results', 20, 3 );
+add_filter( 'relevanssi_site_results', 'relevanssi_balance_site_results', 20, 3 );
 
 // Excerpts and highlights.
 add_action( 'relevanssi_pre_the_content', 'relevanssi_kill_autoembed' );
@@ -132,7 +137,6 @@ function relevanssi_init() {
 		add_filter( 'the_content', 'relevanssi_highlight_in_docs', 11 );
 	}
 	if ( 'off' !== get_option( 'relevanssi_highlight_comments', 'off' ) ) {
-		add_filter( 'comment_text', 'relevanssi_highlight_in_docs', 11 );
 	}
 
 	if ( get_option( 'relevanssi_trim_logs' ) > 0 ) {
@@ -187,23 +191,37 @@ function relevanssi_admin_init() {
  */
 function relevanssi_menu() {
 	global $relevanssi_variables;
-	$name = 'Relevanssi';
-	if ( RELEVANSSI_PREMIUM ) {
-		$name = 'Relevanssi Premium';
-	}
-	$plugin_page = add_options_page(
-		$name,
-		$name,
-		/**
-		 * Filters the capability required to access Relevanssi options.
-		 *
-		 * @param string The capability required. Default 'manage_options'.
-		 */
-		apply_filters( 'relevanssi_options_capability', 'manage_options' ),
-		$relevanssi_variables['file'],
+
+	$menu_title  = 'Relevanssi';
+	$page_title  = relevanssi_is_premium() ? __( 'Relevanssi Premium Settings', 'relevanssi' ) : __( 'Relevanssi Settings', 'relevanssi' );
+	$icon_url    = plugin_dir_url( $relevanssi_variables['file'] ) . 'images/relevanssi-icon.svg';
+	$parent_slug = $relevanssi_variables['file'];
+	$capability  = apply_filters( 'relevanssi_options_capability', 'manage_options' );
+
+	// Top level menu page.
+	$plugin_page = add_menu_page(
+		$page_title,
+		$menu_title,
+		$capability,
+		$parent_slug,
+		'relevanssi_options',
+		$icon_url,
+		98
+	);
+
+	// Submenu item: Settings.
+	add_submenu_page(
+		$parent_slug,
+		$page_title,
+		__( 'Settings', 'relevanssi' ),
+		$capability,
+		$parent_slug,
 		'relevanssi_options'
 	);
-	add_dashboard_page(
+
+	// Submenu item: User searches.
+	add_submenu_page(
+		$parent_slug,
 		__( 'User searches', 'relevanssi' ),
 		__( 'User searches', 'relevanssi' ),
 		/**
@@ -215,7 +233,10 @@ function relevanssi_menu() {
 		'relevanssi_user_searches',
 		'relevanssi_search_stats'
 	);
-	add_dashboard_page(
+
+	// Submenu item: Admin search.
+	add_submenu_page(
+		$parent_slug,
 		__( 'Admin search', 'relevanssi' ),
 		__( 'Admin search', 'relevanssi' ),
 		/**
@@ -227,12 +248,30 @@ function relevanssi_menu() {
 		'relevanssi_admin_search',
 		'relevanssi_admin_search_page'
 	);
+
 	require_once 'contextual-help.php';
 	add_action( 'load-' . $plugin_page, 'relevanssi_admin_help' );
 	if ( function_exists( 'relevanssi_premium_plugin_page_actions' ) ) {
 		// Loads contextual help and JS for Premium version.
 		relevanssi_premium_plugin_page_actions( $plugin_page );
 	}
+}
+
+/**
+ * Ensures the Relevanssi sidebar icon is styled correctly.
+ */
+function relevanssi_admin_icon_styles() {
+	echo '<style>
+        #adminmenu li[class*="relevanssi"] .wp-menu-image img {
+            width: 21px !important;
+            height: 21px !important;
+            max-width: 21px !important;
+            max-height: 21px !important;
+            padding: 6.5px 0 0 0 !important;
+            opacity: 1 !important;
+            filter: none !important;
+        }
+    </style>';
 }
 
 /**
@@ -447,13 +486,13 @@ function relevanssi_create_database_tables( $relevanssi_db_version ) {
  */
 function relevanssi_action_links( $links ) {
 	$root = 'relevanssi';
-	if ( RELEVANSSI_PREMIUM ) {
+	if ( relevanssi_is_premium() ) {
 		$root = 'relevanssi-premium';
 	}
 	$relevanssi_links = array(
 		'<a href="' . admin_url( 'options-general.php?page=' . $root . '/relevanssi.php' ) . '">' . __( 'Settings', 'relevanssi' ) . '</a>',
 	);
-	if ( ! RELEVANSSI_PREMIUM ) {
+	if ( ! relevanssi_is_premium() ) {
 		$relevanssi_links[] = '<a href="https://www.relevanssi.com/buy-premium/">' . __( 'Go Premium!', 'relevanssi' ) . '</a>';
 	}
 	return array_merge( $relevanssi_links, $links );
@@ -529,6 +568,7 @@ function relevanssi_load_compatibility_code() {
 	defined( 'PRLI_PLUGIN_NAME' ) && require_once 'compatibility/pretty-links.php';
 	defined( 'SEOPRESS_VERSION' ) && require_once 'compatibility/seopress.php';
 	defined( 'SIMPLE_WP_MEMBERSHIP_VER' ) && require_once 'compatibility/simplemembership.php';
+	defined( 'SLIM_SEO_VER' ) && require_once 'compatibility/slimseo.php';
 	defined( 'THE_SEO_FRAMEWORK_VERSION' ) && require_once 'compatibility/seoframework.php';
 	defined( 'WPFD_VERSION' ) && require_once 'compatibility/wp-file-download.php';
 	defined( 'WPM_PRODUCT_GTIN_WC_VERSION' ) && require_once 'compatibility/product-gtin-ean-upc-isbn-for-woocommerce.php';

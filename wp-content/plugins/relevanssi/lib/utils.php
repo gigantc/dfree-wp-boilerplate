@@ -76,22 +76,6 @@ function relevanssi_average_array( array &$arr, array $counts ) {
 }
 
 /**
- * Returns 'checked' if the option is enabled.
- *
- * @param string $option Value to check.
- *
- * @return string If the option is 'on', returns 'checked', otherwise returns an
- * empty string.
- */
-function relevanssi_check( string $option ) {
-	$checked = '';
-	if ( 'on' === $option ) {
-		$checked = 'checked';
-	}
-	return $checked;
-}
-
-/**
  * Closes tags in a bit of HTML code.
  *
  * Used to make sure no tags are left open in excerpts. This method is not
@@ -732,23 +716,6 @@ function relevanssi_increase_value( &$value, $increase = 1, $def_value = 0 ) {
 }
 
 /**
- * Returns the intval of the option if it exists, null otherwise.
- *
- * @see intval()
- *
- * @param array  $request An array of option values.
- * @param string $option  The key to check.
- *
- * @return int|null Integer value of the option, or null.
- */
-function relevanssi_intval( array $request, string $option ) {
-	if ( isset( $request[ $option ] ) ) {
-		return intval( $request[ $option ] );
-	}
-	return null;
-}
-
-/**
  * Returns true if the search is from Relevanssi Live Ajax Search.
  *
  * Checks if $wp_query->query_vars['action'] is set to "relevanssi_live_search".
@@ -858,8 +825,8 @@ function relevanssi_launch_ajax_action( string $action, array $payload_args = ar
 		);
 	}
 	$default_payload = array(
-		'action' => $action,
-		'_nonce' => wp_create_nonce( $action ),
+		'action'   => $action,
+		'_wpnonce' => wp_create_nonce( $action ),
 	);
 	$payload         = array_merge( $default_payload, $payload_args );
 	$args            = array(
@@ -872,28 +839,6 @@ function relevanssi_launch_ajax_action( string $action, array $payload_args = ar
 	);
 	$url             = admin_url( 'admin-ajax.php' );
 	return wp_remote_post( $url, $args );
-}
-
-/**
- * Returns a legal value.
- *
- * @param array  $request An array of option values.
- * @param string $option  The key to check.
- * @param array  $values  The legal values.
- * @param string $def_val The default value.
- *
- * @return string|null A legal value or the default value, null if the option
- * isn't set.
- */
-function relevanssi_legal_value( array $request, string $option, array $values, string $def_val ) {
-	$value = null;
-	if ( isset( $request[ $option ] ) ) {
-		$value = $def_val;
-		if ( in_array( $request[ $option ], $values, true ) ) {
-			$value = $request[ $option ];
-		}
-	}
-	return $value;
 }
 
 /**
@@ -969,21 +914,6 @@ function relevanssi_mb_trim( string $str ) {
 }
 
 /**
- * Returns 'on' if option exists and value is not 'off', otherwise 'off'.
- *
- * @param array  $request An array of option values.
- * @param string $option  The key to check.
- *
- * @return string 'on' or 'off'.
- */
-function relevanssi_off_or_on( array $request, string $option ) {
-	if ( isset( $request[ $option ] ) && 'off' !== $request[ $option ] ) {
-		return 'on';
-	}
-	return 'off';
-}
-
-/**
  * Post password checker.
  *
  * Determines whether the post requires password and whether a correct password
@@ -1032,6 +962,89 @@ function relevanssi_post_password_required( $post ): bool {
 	 * @param WP_Post $post     Post object.
 	 */
 	return apply_filters( 'post_password_required', $required, $post );
+}
+
+/**
+ * Returns a list of allowed query arguments
+ *
+ * This list is used in admin search argument parsing and is filtered with the
+ * relevanssi_query_arg_allowlist filter hook.
+ *
+ * @return array Allowlist of query arguments.
+ */
+function relevanssi_query_arg_allowlist() {
+	$args_allowlist = array(
+		'author__in',
+		'author__not_in',
+		'author_name',
+		'author',
+		'by_date',
+		'cat',
+		'category__and',
+		'category__in',
+		'category__not_in',
+		'category_name',
+		'cats',
+		'customfield_key',
+		'customfield_value',
+		'date_query',
+		'day',
+		'fields',
+		'hour',
+		'include_attachments',
+		'm',
+		'meta_compare',
+		'meta_key',
+		'meta_query',
+		'meta_value_num',
+		'meta_value',
+		'minute',
+		'monthnum',
+		'name',
+		'offset',
+		'operator',
+		'order',
+		'orderby',
+		'p',
+		'page_id',
+		'paged',
+		'pagename',
+		'post__in',
+		'post__not_in',
+		'post_mime_type',
+		'post_name__in',
+		'post_parent__in',
+		'post_parent__not_in',
+		'post_parent',
+		'post_status',
+		'post_type',
+		'post_types',
+		'posts_per_page',
+		'rlv_source',
+		's',
+		'second',
+		'sentence',
+		'showposts',
+		'tag__and',
+		'tag__in',
+		'tag__not_in',
+		'tag_id',
+		'tag_slug__and',
+		'tag_slug__not_in',
+		'tag',
+		'tags',
+		'tax_query',
+		'title',
+		'w',
+		'year',
+	);
+
+	/**
+	 * Filters the list of allowed query arguments.
+	 *
+	 * @param array $args_allowlist An allowlist of query arguments.
+	 */
+	return apply_filters( 'relevanssi_query_arg_allowlist', $args_allowlist );
 }
 
 /**
@@ -1196,23 +1209,6 @@ function relevanssi_sanitize_hex_color( string $color ) {
 	}
 
 	return '';
-}
-
-/**
- * Returns 'selected' if the option matches a value.
- *
- * @param string $option Value to check.
- * @param string $value  The 'selected' value.
- *
- * @return string If the option matches the value, returns 'selected', otherwise
- * returns an empty string.
- */
-function relevanssi_select( string $option, string $value ) {
-	$selected = '';
-	if ( $option === $value ) {
-		$selected = 'selected';
-	}
-	return $selected;
 }
 
 /**
@@ -1493,7 +1489,7 @@ function relevanssi_substr_replace( $str, $replacement, int $start, $length ) {
 function relevanssi_the_excerpt() {
 	global $post;
 	if ( ! post_password_required( $post ) ) {
-		echo '<p>' . $post->post_excerpt . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<p>' . wp_kses_post( $post->post_excerpt ) . '</p>';
 	} else {
 		esc_html_e( 'There is no excerpt because this is a protected post.', 'relevanssi' );
 	}
@@ -1538,14 +1534,13 @@ function relevanssi_the_tags( string $before = '', string $separator = ', ', str
 			$highlighted_tag_name = relevanssi_highlight_terms( $tag_names[ $i ], get_search_query(), true );
 			$highlighted[ $i ]    = str_replace( '>' . $tag_names[ $i ] . '<', '>' . $highlighted_tag_name . '<', $originals[ $i ] );
 		}
-
 		$tag_list = str_replace( $originals, $highlighted, $tag_list );
 	}
 
 	if ( $echoed ) {
-		echo $tag_list; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo wp_kses_post( $tag_list );
 	} else {
-		return $tag_list;
+		return wp_kses_post( $tag_list );
 	}
 }
 

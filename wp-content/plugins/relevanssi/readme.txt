@@ -3,9 +3,9 @@ Contributors: msaari
 Donate link: https://www.relevanssi.com/buy-premium/
 Tags: search, relevance, better search, product search, woocommerce search
 Requires at least: 4.9
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 4.27.1
+Stable tag: 4.28.10
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,17 +128,56 @@ Each document database is full of useless words. All the little words that appea
 * John Calahan for extensive 4.0 beta testing.
 
 == Changelog ==
-= 4.27.1 =
-* Minor fix: Remove complaints from meta_queries.
+= 4.28.10 =
+* Security: Even more effective block against meta query blind oracle attacks.
+* Security: Block stored cross-site scripting attack through post tags and `relevanssi_the_tags()`.
 
-= 4.27.0 =
-* New feature: Setting to disable all 'post_type' parameters to let Relevanssi control the post types in the search.
-* New feature: New filter hook `relevanssi_truncate_search_queries` can be used to truncate search queries to a certain length to eliminate too long queries.
-* New feature: New filter hook `relevanssi_allow_meta_query_regexp` allows REGEXP or NOT REGEXP meta queries. They are blocked by default for security reasons.
-* New feature: New shortcode `[relevanssi_didyoumean]` makes it easier to add a "Did you mean" suggestion on a search results page without modifying the template code.
-* Minor fix: You can now assign anonymous functions to the `relevanssi_indexing_restriction` filter hook.
-* Minor fix: Relevanssi now clears the scheduled actions on deactivation, not on uninstall.
+= 4.28.9 =
+* Security: Even more effective block against meta query blind oracle attacks.
+* New feature: New filter hook `relevanssi_allow_meta_queries_in_admin_search` controls whether authors and contributors can use meta queries in the admin search. By default it is not allowed.
+* Minor fix: Big reduction in the number of database queries made when searching.
+
+= 4.28.8 =
+* Fixes fatal errors from specific meta_queries.
+
+= 4.28.7 =
+* Security: Admin search gave users access to draft posts from other users.
+* Security: More effective block against meta query REGEXP blind oracle attack.
+* New feature: New filter hook `relevanssi_query_arg_allowlist` controls the query arguments allowed in the admin search.
+
+= 4.28.6 =
+* Security: Highlighting in comment text has been removed to prevent a XSS vulnerability.
+* Minor fix: Better handling of one-letter search terms in Did you mean? suggestions.
+
+= 4.28.5 =
+* Security: Fixes an object injection vulnerability that happened in adding stopwords with Polylang.
+* New feature: New filter hook `relevanssi_term_balance_power` lets you add a penalty for uneven search term distribution in documents.
+* Minor fix: Search results breakdowns now calculate term counts correctly.
+
+= 4.28.4 =
+* Security: Fixes a XSS vulnerability based on indexing comments and showing comment content in excerpts.
+* New feature: A Did You Mean? suggestion block.
+* Minor fix: Indexing document count updates didn't work correctly.
+* Minor fix: Fixes problems with WPML get_term filter state.
+* Minor fix: No more complaints about missing post types in the index with just one post type selected.
+
+= 4.28.3 =
+* New feature: Relevanssi now provides a modal search form.
+* New feature: More debugging information on the admin search page.
+* Minor fix: The search results breakdown can now include categories again.
+* Compatibility: The broken Document Library Pro compatibility features were removed.
+
+= 4.28.2 =
+* Security: Fix for a vulnerability in the debugging mode.
+
+= 4.28.1 =
+* Minor fix: Some setting values were not displayed correctly on the searching settings page.
+
+= 4.28.0 =
+* Completely new settings pages! All Relevanssi features are also consolidated under one sidebar menu item.
+* Compatibility: Added built-in support for Document Library Pro above-documents search box.
+* Compatibility: Added support for Slim SEO 'Hide from search results' feature.
 
 == Upgrade notice ==
-= 4.27.1 =
-* Fix meta_query problems.
+= 4.28.10 =
+* Security fixes against blind oracle attacks and stored cross-site scripting.
