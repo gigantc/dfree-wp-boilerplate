@@ -150,7 +150,7 @@ function getCorrectDefaultFieldId( field ) {
 		return null;
 	}
 
-	if ( field.type === 'checkbox' || field.type === 'radio' || field.inputType === 'checkbox' || field.inputType === 'radio' || ! field.inputs || ! field.inputs.length ) {
+	if ( useFieldId( field ) ) {
 		return field.id;
 	}
 
@@ -163,6 +163,19 @@ function getCorrectDefaultFieldId( field ) {
 	}
 
 	return options[0].id;
+}
+
+/**
+ * Helper to determine if the field ID or the input ID is used as the field option value.
+ *
+ * @since 2.9.18
+ *
+ * @param {object} field The field being rendered.
+ *
+ * @return boolean
+ */
+function useFieldId( field ) {
+	return ! field.inputs || [ 'checkbox', 'email', 'consent', 'radio' ].includes( GetInputType( field ) );
 }
 
 /**
@@ -272,6 +285,7 @@ function getAddressOptions( field, inputId, value ) {
 
 	// True associative arrays (country codes) are handled here.
 	if ( ! Array.isArray( fieldAddressOptions ) ) {
+		const compareLocale = typeof value === 'string' && value.length === 2;
 
 		for ( var locale in fieldAddressOptions ) {
 			var group = fieldAddressOptions[ locale ];
@@ -293,7 +307,7 @@ function getAddressOptions( field, inputId, value ) {
 				config = {
 					label: group,
 					value: locale,
-					selected: locale == value ? 'selected="selected"' : '',
+					selected: ( compareLocale ? locale === value : group === value ) ? 'selected="selected"' : '',
 				}
 				options.push(config);
 			}
@@ -325,20 +339,32 @@ function getAddressOptions( field, inputId, value ) {
  * @param {string} objectType The object type of the current field.
  */
 function generateGFConditionalLogic( fieldId, objectType ) {
-	if ( GF_CONDITIONAL_INSTANCE && GF_CONDITIONAL_INSTANCE.fieldId != fieldId  ) {
-		GF_CONDITIONAL_INSTANCES_COLLECTION.forEach( function( instance, instanceIndex ) {
+
+	// If this flyout is already loaded, do nothing.
+	const isAlreadyLoaded = GF_CONDITIONAL_INSTANCES_COLLECTION.filter( function( instance ) {
+		return instance.deactivated !== true && instance.fieldId === fieldId && instance.objectType === objectType;
+	}).length > 0;
+	if ( isAlreadyLoaded ) {
+		return;
+	}
+
+	// If we're changing fields, deactivate and hide all current instances of the flyout and update the flyout collection.
+	const isChangingFields = GF_CONDITIONAL_INSTANCE && GF_CONDITIONAL_INSTANCE.fieldId !== fieldId;
+	if ( isChangingFields ) {
+		GF_CONDITIONAL_INSTANCES_COLLECTION.forEach(function (instance, instanceIndex) {
 			instance.hideFlyout();
 			instance.removeEventListeners();
 			instance.deactivated = true;
 		});
+
+		// Remove deactivated instances from the collection.
+		GF_CONDITIONAL_INSTANCES_COLLECTION = GF_CONDITIONAL_INSTANCES_COLLECTION.filter( function( instance ) {
+			return instance.deactivated !== true;
+		});
 	}
 
+	// Create new flyout instance and add it to the collection.
 	GF_CONDITIONAL_INSTANCE = new GFConditionalLogic( fieldId, objectType );
-
-	GF_CONDITIONAL_INSTANCES_COLLECTION = GF_CONDITIONAL_INSTANCES_COLLECTION.filter( function( instance ) {
-		return instance.deactivated !== true;
-	});
-
 	GF_CONDITIONAL_INSTANCES_COLLECTION.push( GF_CONDITIONAL_INSTANCE );
 }
 
@@ -354,7 +380,8 @@ function isValidFlyoutClick( e ) {
 		'jsConditonalToggle' in e.target.dataset ||
 		'jsAddRule' in e.target.dataset ||
 		'jsDeleteRule' in e.target.dataset ||
-		e.target.classList.contains( 'gform-field__toggle-input' )
+		e.target.classList.contains( 'gform-field__toggle-input' ) ||
+		e.target.closest( '.gform-dialog__mask' ) !== null
 	);
 	return gform.applyFilters( 'gform_conditional_logic_is_valid_flyout_click', isValidFlyoutClick, e );
 }
@@ -385,10 +412,11 @@ function GFConditionalLogic( fieldId, objectType ) {
 	// State and Flyout data
 	this.fieldId    = fieldId;
 	this.form       = form;
+	this.pointerDownInside = false;
 	this.objectType = objectType;
 	this.els        = this.gatherElements();
 	this.state      = this.getStateForField( fieldId );
-	this.visible    = false;
+	this.visible    = document.querySelector( '.editor-sidebar .conditional_logic_flyout_container.anim-in-active' ) ? true : false;
 
 	// Prebind event listener callbacks to maintain references
 	this._handleToggleClick    = this.handleToggleClick.bind( this );
@@ -406,14 +434,17 @@ function GFConditionalLogic( fieldId, objectType ) {
  * Render the sidebar view.
  */
 GFConditionalLogic.prototype.renderSidebar = function() {
+	var isInsideRepeater = isFieldInsideRepeater( this.fieldId, form.fields );
+	var canConfigure     = GetFirstRuleField() > 0 && ! isInsideRepeater;
+
 	var config = {
 		title: this.getAccordionTitle(),
 		toggleText: gf_vars.configure + ' ' + gf_vars.conditional_logic_text,
 		active_class: this.isEnabled() ? 'gform-status--active' : '',
 		active_text: this.isEnabled() ? 'Active' : 'Inactive',
-		desc_class: GetFirstRuleField() <= 0 ? 'active' : '',
-		toggle_class: GetFirstRuleField() <= 0 ? '' : 'active',
-		desc: gf_vars.conditionalLogic.conditionalLogicHelperText,
+		desc_class: canConfigure ? '' : 'active',
+		toggle_class: canConfigure ? 'active' : '',
+		desc: isInsideRepeater ? gf_vars.conditionalLogic.conditionalLogicRepeaterHelperText : gf_vars.conditionalLogic.conditionalLogicHelperText,
 	}
 
 	var html = gf_vars.conditionalLogic.views.sidebar;
@@ -536,7 +567,7 @@ GFConditionalLogic.prototype.renderFieldOptions = function( rule ) {
 			continue;
 		}
 
-		if ( field.inputs && jQuery.inArray( GetInputType( field ), [ 'checkbox', 'email', 'consent' ] ) == -1 ) {
+		if ( ! useFieldId( field ) ) {
 			for ( var j = 0; j < field.inputs.length; j++ ) {
 				var input = field.inputs[ j ];
 
@@ -556,7 +587,8 @@ GFConditionalLogic.prototype.renderFieldOptions = function( rule ) {
 			var config = {
 				label: GetLabel( field ),
 				value: field.id,
-				selected: field.id == rule.fieldId ? 'selected="selected"' : '',
+				// Comparing as integers because a getCorrectDefaultFieldId() bug caused some rules based on the consent field to use the input ID instead of the field ID.
+				selected: ( parseInt( field.id, 10 ) === parseInt( rule.fieldId, 10 ) ) ? 'selected="selected"' : '',
 			};
 
 			options.push( config );
@@ -832,10 +864,9 @@ GFConditionalLogic.prototype.gatherElements = function() {
 GFConditionalLogic.prototype.getDefaultRule = function() {
 	var fieldId = GetFirstRuleField();
 	var field   = GetFieldById( fieldId );
-	var fieldId = getCorrectDefaultFieldId( field );
 
 	return {
-		fieldId: fieldId,
+		fieldId: getCorrectDefaultFieldId( field ),
 		operator: 'is',
 		value: '',
 	};
@@ -902,7 +933,32 @@ GFConditionalLogic.prototype.getStateForField = function( fieldId ) {
  * @return {boolean}
  */
 GFConditionalLogic.prototype.isEnabled = function() {
-	return this.state.enabled && GetFirstRuleField() > 0;
+	return this.state.enabled && GetFirstRuleField() > 0 && ! isFieldInsideRepeater( this.fieldId, form.fields );
+}
+
+/**
+ * Whether a field ID exists inside a Repeater.
+ *
+ * @since 3.2.0
+ *
+ * @param {int|string} fieldId The field ID to search for.
+ * @param {Array}      fields  The fields to search.
+ *
+ * @return {boolean}
+ */
+function isFieldInsideRepeater( fieldId, fields ) {
+	if ( ! fields ) {
+		return false;
+	}
+
+	for ( var i = 0; i < fields.length; i++ ) {
+		var field = fields[ i ];
+		if ( field.type === 'repeater' && field.fields && recursivelyGetFieldsById( fieldId, field.fields ) ) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 GFConditionalLogic.prototype.getAccordionTitle = function() {
@@ -1226,7 +1282,7 @@ GFConditionalLogic.prototype.handleFlyoutChange = function( e ) {
  * @param {Event} e
  */
 GFConditionalLogic.prototype.handleBodyClick = function( e ) {
-	if ( isValidFlyoutClick( e ) ) {
+	if ( isValidFlyoutClick( e ) || this.pointerDownInside ) {
 		return;
 	}
 
@@ -1260,6 +1316,9 @@ GFConditionalLogic.prototype.addEventListeners = function() {
 	this.els.flyouts[ this.objectType ].addEventListener( 'change', this._handleFlyoutChange );
 	document.body.addEventListener( 'click', this._handleBodyClick );
 	gform.addAction( 'formEditorNullClick', this._handleAccordionClick );
+	this.els.flyouts[ this.objectType ].addEventListener( 'mousedown', ( event ) => {
+		this.pointerDownInside = this.els.flyouts[ this.objectType ].contains( event.target );
+	} );
 }
 
 /**
@@ -1371,6 +1430,10 @@ GFConditionalLogic.prototype.render = function() {
 GFConditionalLogic.prototype.init = function() {
 	this.addEventListeners();
 
+	if ( isFieldInsideRepeater( this.fieldId, form.fields ) && this.state.enabled ) {
+		this.state.enabled = false;
+		this.updateForm();
+	}
+
 	this.renderSidebar();
 };
-

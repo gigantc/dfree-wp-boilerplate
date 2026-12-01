@@ -4,12 +4,23 @@ if ( ! class_exists( 'GFForms' ) ) {
 	die();
 }
 
+require_once( plugin_dir_path( __FILE__ ) . 'field-decorator-choice/class-gf-field-decorator-choice-checkbox-markup.php' );
+
 class GF_Field_Checkbox extends GF_Field {
 
 	/**
 	 * @var string $type The field type.
 	 */
 	public $type = 'checkbox';
+
+	/**
+	 * Whether the field can be used in a repeater.
+	 *
+	 * @since 3.2.0
+	 *
+	 * @var bool
+	 */
+	public $repeatable = true;
 
 	/**
 	 * Indicates if this field supports state validation.
@@ -83,6 +94,7 @@ class GF_Field_Checkbox extends GF_Field {
 			'description_setting',
 			'css_class_setting',
 			'select_all_choices_setting',
+			'display_choices_columns_setting',
 		);
 
 	}
@@ -120,6 +132,12 @@ class GF_Field_Checkbox extends GF_Field {
 
 	}
 
+	public function get_default_properties() {
+		return array(
+			'selectAllText' => esc_html__( 'Select All', 'gravityforms' ),
+		);
+	}
+
 	/**
 	 * Returns the field inner markup.
 	 *
@@ -134,6 +152,11 @@ class GF_Field_Checkbox extends GF_Field {
 	 * @return string
 	 */
 	public function get_field_input( $form, $value = '', $entry = null ) {
+
+		if ( $this->type == 'image_choice' ) {
+			$this->image_markup = new GF_Field_Decorator_Choice_Checkbox_Markup( $this );
+			return $this->image_markup->get_field_input( $form, $value, $entry );
+		}
 
 		$form_id = absint( $form['id'] );
 
@@ -151,14 +174,35 @@ class GF_Field_Checkbox extends GF_Field {
 		// Get checkbox choices markup.
 		$choices_markup = $this->get_checkbox_choices( $value, $disabled_text, $form_id );
 
-		if ( ! $this->enableSelectAll ) {
+		// Get button markup.
+		$button_markup = $this->get_button_markup( $value, $entry );
+
+		$select_all_enabled_class = $this->enableSelectAll ? 'gfield_choice--select_all_enabled' : '';
+
+		$limit_message = $this->get_limit_message();
+
+		if ( 'multi_choice' == $this->type || ! $this->enableSelectAll ) {
 			return sprintf(
-				"<div class='ginput_container ginput_container_checkbox'><div class='gfield_checkbox' id='%s'>%s</div></div>",
+				"<div class='ginput_container ginput_container_checkbox'>%s<div class='gfield_checkbox %s' id='%s'>%s</div></div>",
+				$limit_message,
+				$select_all_enabled_class,
 				esc_attr( $field_id ),
 				$choices_markup
 			);
 		}
 
+		return sprintf(
+			"<div class='ginput_container ginput_container_checkbox'>%s<div class='gfield_checkbox %s' id='%s'>%s%s</div></div>",
+			$limit_message,
+			$select_all_enabled_class,
+			esc_attr( $field_id ),
+			$choices_markup,
+			$button_markup
+		);
+
+	}
+
+	public function get_button_markup( $value, $entry ) {
 		/**
 		 * Modify the "Select All" checkbox label.
 		 *
@@ -186,22 +230,145 @@ class GF_Field_Checkbox extends GF_Field {
 
 		// Prepare button markup.
 		$button_markup = sprintf(
-			'<button type="button" id="button_%1$d_select_all" class="gfield_choice_all_toggle gform-theme-button--size-sm" onclick="gformToggleCheckboxes( this )" data-checked="%4$d" data-label-select="%2$s" data-label-deselect="%3$s"%6$s>%5$s</button>',
+			'<div class="gfield-choice-toggle-all"><button type="button" id="button_%1$d_select_all" class="gfield_choice_all_toggle gform-theme-button--size-sm" onclick="gformToggleCheckboxes( this )" data-checked="%4$d" data-label-select="%2$s" data-label-deselect="%3$s"%6$s>%5$s</button></div>',
 			$this->id,
 			$select_label,
 			$deselect_label,
 			$all_selected ? 1 : 0,
 			$all_selected ? $deselect_label : $select_label,
-			$is_form_editor ? ' disabled="disabled"' : ''
+			$this->is_form_editor() ? ' disabled="disabled"' : ''
 		);
 
-		return sprintf(
-			"<div class='ginput_container ginput_container_checkbox'><div class='gfield_checkbox' id='%s'>%s%s</div></div>",
-			esc_attr( $field_id ),
-			$choices_markup,
-			$button_markup
-		);
+		return $button_markup;
+	}
 
+	/**
+	 * Get the message that describes the choice limit.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @return string
+	 */
+	public function get_limit_message() {
+		$text = $this->get_limit_message_text();
+		if ( ! $text ) {
+			return '';
+		}
+
+		$form_id = $this->formId;
+		$form    = GFAPI::get_form( $form_id );
+
+		// If the validation message is the same as the limit message, and they both display above the field, don't display the limit message.
+		if ( $this->failed_validation && $this->validation_message === $text && $this->is_validation_above( $form ) ) {
+			return;
+		}
+
+		$id = $this->id;
+
+		return "<span class='gfield_choice_limit_message gfield_description' id='gfield_choice_limit_message_{$form_id}_{$id}'>{$text}</span>";
+	}
+
+	/**
+	 * Get the text of the choice limit message, or return false if there is no limit.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @return false|string
+	 */
+	public function get_limit_message_text() {
+		if ( $this->choiceLimit === 'exactly' && $this->choiceLimitNumber ) {
+			$message = sprintf(
+				esc_attr(
+					_n(
+						'Select exactly %s choice.',
+						'Select exactly %s choices.',
+						$this->choiceLimitNumber,
+						'gravityforms'
+					)
+				),
+				"<strong>$this->choiceLimitNumber</strong>"
+			);
+
+			/**
+			 * Modify the message displayed when a checkbox is limited to an exact number of entries.
+			 *
+			 * @since 2.9.0
+			 *
+			 * @param string $message The message to filter.
+			 * @param int    $number  The number of choices that must be selected.
+			 * @param object $field   The field currently being processed.
+			 */
+			return gf_apply_filters( array( 'gform_checkbox_limit_exact_message', $this->formId, $this->id ), $message, $this->choiceLimitNumber, $this );
+		}
+		if ( $this->choiceLimit === 'range' ) {
+			$min  = $this->choiceLimitMin;
+			$max  = $this->choiceLimitMax;
+			if ( ! $min && $max ) {
+				$message = sprintf(
+					esc_attr(
+						_n(
+							'Select up to %s choice.',
+							'Select up to %s choices.',
+							$max,
+							'gravityforms'
+						)
+					),
+					"<strong>$max</strong>"
+				);
+
+				/**
+				 * Modify the message displayed when a checkbox is limited to a maximum number of choices.
+				 *
+				 * @since 2.9.0
+				 *
+				 * @param string $message The message to filter.
+				 * @param int $max The maximum number of choices that must be selected.
+				 * @param object $field The field currently being processed.
+                */
+				return gf_apply_filters( array( 'gform_checkbox_limit_max_message', $this->formId, $this->id ), $message, $max, $this );
+			}
+			if ( ! $max && $min ) {
+				$message = sprintf(
+					esc_attr(
+						_n(
+							'Select at least %s choice.',
+							'Select at least %s choices.',
+							$min,
+							'gravityforms'
+						)
+					),
+					"<strong>$min</strong>"
+				);
+
+				/**
+				 * Modify the message displayed when a checkbox is limited to a minimum number of choices.
+				 *
+				 * @since 2.9.0
+				 *
+				 * @param string $message The message to filter.
+				 * @param int $min The minimum number of choices that must be selected.
+				 * @param object $field The field currently being processed.
+				 */
+				return gf_apply_filters( array( 'gform_checkbox_limit_min_message', $this->formId, $this->id ), $message, $min, $this );
+			}
+			if( $min && $max ) {
+				$message = sprintf( esc_html__( 'Select between %s and %s choices.', 'gravityforms' ), "<strong>$min</strong>", "<strong>$max</strong>" );
+
+				/**
+				 * Modify the message displayed when a checkbox is limited to a maximum number of entries.
+				 *
+				 * @since 2.9.0
+				 *
+				 * @param string $message The message to filter.
+				 * @param int $min The minimum number of choices that must be selected.
+				 * @param int $max The maximum number of choices that must be selected.
+				 * @param object $field The field currently being processed.
+				 */
+				return gf_apply_filters( array( 'gform_checkbox_limit_range_message', $this->formId, $this->id ), $message, $min, $max, $this );
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -259,9 +426,13 @@ class GF_Field_Checkbox extends GF_Field {
 			}
 
 			// Prepare input ID.
-			$input_id = $this->id . '.' . $choice_number;
+			if ( rgar( $choice, 'key' ) ) {
+				$input_id = $this->get_input_id_from_choice_key( $choice['key'] );
+			} else {
+				$input_id = $this->id . '.' . $choice_number;
+			}
 
-			if ( ( $this->is_form_editor() || ( ! isset( $_GET['gf_token'] ) && empty( $_POST ) ) ) && rgar( $choice, 'isSelected' ) ) {
+			if ( ( $this->is_form_editor() || ( ! isset( $_GET['gf_token'] ) && empty( $_POST ) ) ) && rgar( $choice, 'isSelected' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
 				$checkboxes_selected++;
 			} else if ( is_array( $value ) && GFFormsModel::choice_value_match( $this, $choice, rgget( $input_id, $value ) ) ) {
 				$checkboxes_selected++;
@@ -272,7 +443,6 @@ class GF_Field_Checkbox extends GF_Field {
 			$choice_number++;
 
 		}
-
 
 		return $checkboxes_selected;
 
@@ -303,9 +473,18 @@ class GF_Field_Checkbox extends GF_Field {
 		// Get parameter values for field.
 		$parameter_values = GFFormsModel::get_parameter_value( $this->inputName, $field_values, $this );
 
-		// If parameter values exist but are not an array, convert to array.
-		if ( ! empty( $parameter_values ) && ! is_array( $parameter_values ) ) {
-			$parameter_values = explode( ',', $parameter_values );
+		if ( ! is_array( $parameter_values ) ) {
+			$parameter_values = empty( $parameter_values ) ? array() : explode( ',', $parameter_values );
+		}
+
+		// Add default selected choices to field_values.
+		if ( is_array( $this->choices ) ) {
+			foreach ( $this->choices as $choice ) {
+				$choice_value = rgar( $choice, 'value' );
+				if ( rgar( $choice, 'isSelected' ) && ! in_array( $choice_value, $parameter_values, true ) ) {
+					$parameter_values[] = $choice_value;
+				}
+			}
 		}
 
 		// If no inputs are defined, return an empty string.
@@ -322,7 +501,7 @@ class GF_Field_Checkbox extends GF_Field {
 		// Loop through field inputs.
 		foreach ( $this->inputs as $input ) {
 
-			if ( ! empty( $_POST[ 'is_submit_' . $this->formId ] ) && $get_from_post_global_var ) {
+			if ( ! empty( rgpost( 'is_submit_' . $this->formId ) ) && $get_from_post_global_var ) {
 
 				$input_value = rgpost( 'input_' . str_replace( '.', '_', strval( $input['id'] ) ) );
 
@@ -330,34 +509,100 @@ class GF_Field_Checkbox extends GF_Field {
 
 			} else {
 
-				if ( is_array( $parameter_values ) ) {
+				foreach ( $parameter_values as $item ) {
 
-					foreach ( $parameter_values as $item ) {
+					$item = trim( $item );
 
-						$item = trim( $item );
-
-						if ( GFFormsModel::choice_value_match( $this, $this->choices[ $choice_index ], $item ) ) {
-							$value[ $input['id'] . '' ] = $item;
-							break;
+					if ( rgar( $input, 'key' ) ) {
+						$choice_id = $this->get_choice_id_from_input_key( $input['key'] );
+						if ( '' === $choice_id ) {
+							continue;
 						}
-
+						$choice = $this->choices[ $choice_id ];
+					} else {
+						$choice = $this->choices[ $choice_index ];
 					}
 
+					if ( GFFormsModel::choice_value_match( $this, $choice, $item ) ) {
+						$value[ $input['id'] . '' ] = $item;
+						break;
+					}
 				}
-
 			}
 
 			// Increase choice index.
-			$choice_index ++;
+			$choice_index++;
 
 		}
 
 		return $value;
-
 	}
 
+	public function validate( $value, $form ) {
+		if ( $this->choiceLimit == 'exactly' ) {
+			$selected_choices_count = $this->get_selected_choices_count( $value );
+			if ( 0 === $selected_choices_count ) {
+				return;
+			}
+			if ( $selected_choices_count != $this->choiceLimitNumber ) {
+				$this->failed_validation  = true;
+				$this->validation_message = $this->get_limit_message_text();
+			}
+		} elseif ( $this->choiceLimit == 'range' ) {
+			$selected_choices_count = $this->get_selected_choices_count( $value );
+			if ( 0 === $selected_choices_count ) {
+				return;
+			}
+			if ( ( $this->choiceLimitMin && $selected_choices_count < $this->choiceLimitMin ) || ( $this->choiceLimitMax && $selected_choices_count > $this->choiceLimitMax ) ) {
+				$this->failed_validation  = true;
+				$this->validation_message = $this->get_limit_message_text();
+			}
+		}
+	}
 
+	/**
+	 * Indicates if state validation should be skipped if the submitted value is blank.
+	 *
+	 * Input value will be blank when the input is not checked.
+	 *
+	 * @since 3.0
+	 *
+	 * @return bool
+	 */
+	public function skip_state_validation_if_blank( $key ) {
+		return true;
+	}
 
+	/**
+	 * Prepares the value that will be hashed on form display as part of the state.
+	 *
+	 * @since 3.0
+	 *
+	 * @param string|array $value The default value.
+	 *
+	 * @return null|array
+	 */
+	public function get_values_for_state_hash( $value ) {
+		$id     = $this->id;
+		$index  = 1;
+		$return = array();
+
+		foreach ( $this->choices as $choice ) {
+			// Checkboxes for Choice fields already have a unique ID.
+			if ( $this->has_persistent_choices() ) {
+				$input_id = $this->get_input_id_from_choice_key( rgar( $choice, 'key' ) );
+			} else {
+				if ( $index % 10 === 0 ) { //hack to skip numbers ending in 0. so that 5.1 doesn't conflict with 5.10
+					++$index;
+				}
+				$input_id = $id . '.' . $index++;
+			}
+
+			$return[ $input_id ] = $this->get_choice_option_value( $choice );
+		}
+
+		return $return;
+	}
 
 
 	// # ENTRY RELATED --------------------------------------------------------------------------------------------------
@@ -403,7 +648,6 @@ class GF_Field_Checkbox extends GF_Field {
 			if ( $this->type == 'post_category' ) {
 				$value = GFCommon::prepare_post_category_value( $value, $this, 'entry_list' );
 			}
-
 		} else {
 
 			$value = '';
@@ -424,23 +668,25 @@ class GF_Field_Checkbox extends GF_Field {
 	 * Return a value that's safe to display for the context of the given $format.
 	 *
 	 * @since  Unknown
-	 * @access public
+	 * @since  2.9.29 Changed the second parameter $currency (string) to $entry (array).
 	 *
 	 * @param string|array $value    The field value.
-	 * @param string       $currency The entry currency code.
+	 * @param array        $entry    The entry.
 	 * @param bool|false   $use_text When processing choice based fields should the choice text be returned instead of the value.
 	 * @param string       $format   The format requested for the location the merge is being used. Possible values: html, text or url.
 	 * @param string       $media    The location where the value will be displayed. Possible values: screen or email.
 	 *
-	 * @uses GFCommon::selection_display()
-	 *
 	 * @return string
 	 */
-	public function get_value_entry_detail( $value, $currency = '', $use_text = false, $format = 'html', $media = 'screen' ) {
+	public function get_value_entry_detail( $value, $entry = array(), $use_text = false, $format = 'html', $media = 'screen' ) {
+		if ( $this->type === 'post_category' ) {
+			$value = GFCommon::prepare_post_category_value( $value, $this, 'entry_detail' );
+		}
 
 		if ( is_array( $value ) ) {
 
-			$items = '';
+			$items    = '';
+			$currency = rgar( $entry, 'currency' );
 
 			foreach ( $value as $key => $item ) {
 				if ( ! rgblank( $item ) ) {
@@ -466,6 +712,10 @@ class GF_Field_Checkbox extends GF_Field {
 
 		} else {
 
+			if ( $format === 'html' && ! rgblank( $value ) ) {
+				return wp_kses( $value, $this->get_entry_allowed_html() );
+			}
+
 			return $value;
 
 		}
@@ -475,7 +725,9 @@ class GF_Field_Checkbox extends GF_Field {
 	/**
 	 * Gets merge tag values.
 	 *
-	 * @since  Unknown
+	 * @since Unknown
+	 * @since 3.2.3 URL encode checkbox values after rebuilding selected values and prices.
+	 *
 	 * @access public
 	 *
 	 * @uses GFCommon::to_money()
@@ -496,12 +748,6 @@ class GF_Field_Checkbox extends GF_Field {
 	 * @param string       $format     The format that the value should be.
 	 * @param bool         $nl2br      If the nl2br function should be used.
 	 *
-	 * @uses GFCommon::format_post_category()
-	 * @uses GFCommon::format_variable_value()
-	 * @uses GFCommon::implode_non_blank()
-	 * @uses GFCommon::to_money()
-	 * @uses GFFormsModel::is_field_hidden()
-	 *
 	 * @return string The processed merge tag.
 	 */
 	public function get_value_merge_tag( $value, $input_id, $entry, $form, $modifier, $raw_value, $url_encode, $esc_html, $format, $nl2br ) {
@@ -511,9 +757,10 @@ class GF_Field_Checkbox extends GF_Field {
 		$use_value       = in_array( 'value', $modifiers );
 		$format_currency = in_array( 'currency', $modifiers );
 		$use_price       = $format_currency || in_array( 'price', $modifiers );
+		$image_url 	     = in_array( 'img_url', $modifiers );
 
 		if ( is_array( $raw_value ) && (string) intval( $input_id ) != $input_id ) {
-			$items = array( $input_id => $value ); // Float input IDs. (i.e. 4.1 ). Used when targeting specific checkbox items.
+			$items = array( $input_id => rgar( $raw_value, $input_id ) ); // Parse compound values before applying output encoding below.
 		} elseif ( is_array( $raw_value ) ) {
 			$items = $raw_value;
 		} else {
@@ -524,61 +771,67 @@ class GF_Field_Checkbox extends GF_Field {
 
 		// Get the items available within the merge tags.
 		foreach ( $items as $input_id => $item ) {
+			switch (true) {
+				// If the 'value' modifier was passed.
+				case $use_value:
+					list( $val, $price ) = rgexplode( '|', $item, 2, true );
+					break;
 
-			// If the 'value' modifier was passed.
-			if ( $use_value ) {
+				// If the 'price' or 'currency' modifiers were passed.
+				case $use_price:
+					list( $name, $val ) = rgexplode( '|', $item, 2, true );
+					if ( $format_currency ) {
+						$val = GFCommon::to_money( $val, rgar( $entry, 'currency' ) );
+					}
+					break;
 
-				list( $val, $price ) = rgexplode( '|', $item, 2 );
+				// If the 'image_url' modifier was passed.
+				case $image_url:
+					$image_choice = new GF_Field_Image_Choice( $this );
+					$val = $image_choice->get_merge_tag_img_url( $raw_value, $input_id, $entry, $form, $this );
+					break;
 
-			// If the 'price' or 'currency' modifiers were passed.
-			} elseif ( $use_price ) {
+				// If this is a post category checkbox.
+				case $this->type == 'post_category':
+					$use_id     = strtolower( $modifier ) == 'id';
+					$item_value = GFCommon::format_post_category( $item, $use_id );
+					$val = GFFormsModel::is_field_hidden( $form, $this, array(), $entry ) ? '' : $item_value;
+					break;
 
-				list( $name, $val ) = rgexplode( '|', $item, 2 );
-
-				if ( $format_currency ) {
-					$val = GFCommon::to_money( $val, rgar( $entry, 'currency' ) );
-				}
-
-			// If this is a post category checkbox.
-			} else if ( $this->type == 'post_category' ) {
-
-				$use_id     = strtolower( $modifier ) == 'id';
-				$item_value = GFCommon::format_post_category( $item, $use_id );
-
-				$val = GFFormsModel::is_field_hidden( $form, $this, array(), $entry ) ? '' : $item_value;
-
-			// If no modifiers were passed.
-			} else {
-
-				$val = GFFormsModel::is_field_hidden( $form, $this, array(), $entry ) ? '' : RGFormsModel::get_choice_text( $this, $raw_value, $input_id );
-
+				// If no modifiers were passed.
+				default:
+					$val = GFFormsModel::is_field_hidden( $form, $this, array(), $entry ) ? '' : RGFormsModel::get_choice_text( $this, $raw_value, $input_id );
+					break;
 			}
 
 			$ary[] = GFCommon::format_variable_value( $val, $url_encode, $esc_html, $format );
-
 		}
 
-		return GFCommon::implode_non_blank( ', ', $ary );
+		$separator = $url_encode ? urlencode( ', ' ) : ', ';
+
+		return GFCommon::implode_non_blank( $separator, $ary );
 
 	}
 
 	/**
 	 * Sanitize and format the value before it is saved to the Entry Object.
 	 *
-	 * @since  Unknown
-	 * @access public
+	 * @since 3.0.0
+	 * @since 3.0.3 Updated to use $this->prepare_post_category_value_save_input().
 	 *
-	 * @param string $value      The value to be saved.
-	 * @param array  $form       The Form Object currently being processed.
-	 * @param string $input_name The input name used when accessing the $_POST.
-	 * @param int    $lead_id    The ID of the Entry currently being processed.
-	 * @param array  $lead       The Entry Object currently being processed.
+	 * @param string $value          The value to be saved.
+	 * @param array  $form           The Form object currently being processed.
+	 * @param string $input_name     The input name used when accessing the $_POST.
+	 * @param int    $entry_id        The ID of the entry currently being processed.
+	 * @param array  $entry           The entry currently being processed.
+	 * @param string $repeater_index The repeater index if the field is inside a repeater.
 	 *
-	 * @uses GF_Field_Checkbox::sanitize_entry_value()
-	 *
-	 * @return array|string The safe value.
+	 * @return array|string The sanitized and formatted input value to be saved.
 	 */
-	public function get_value_save_entry( $value, $form, $input_name, $lead_id, $lead ) {
+	public function get_value_save_input( $value, $form, $input_name, $entry_id, $entry, $repeater_index = '' ) {
+		if ( $this->type === 'post_category' ) {
+			return $this->prepare_post_category_value_save_input( $value );
+		}
 
 		if ( rgblank( $value ) ) {
 
@@ -596,36 +849,60 @@ class GF_Field_Checkbox extends GF_Field {
 
 			}
 
-			return implode( ',', $value );
+			$value = implode( ',', $value );
 
 		} else {
 
-			return $this->sanitize_entry_value( $value, $form['id'] );
+			$value = $this->sanitize_entry_value( $value, $form['id'] );
 
 		}
+
+		return $this->clear_blank_price_value( $value );
 
 	}
 
 	/**
-	 * Format the entry value before it is used in entry exports and by framework add-ons using GFAddOn::get_field_value().
+	 * Return the entry inputs in the order they are configured in the form editor.
 	 *
-	 * @since  Unknown
-	 * @access public
+	 * @since  2.9
 	 *
+	 * @return array|null
+	 */
+	public function get_entry_inputs() {
+		if ( $this->has_persistent_choices() && is_array( $this->inputs ) ) {
+			$inputs_by_key = array_column( $this->inputs, null, 'key' );
+			$sorted_inputs = array();
+
+			foreach ( $this->choices as $choice ) {
+				if ( isset( $inputs_by_key[ $choice['key'] ] ) ) {
+					$sorted_inputs[] = $inputs_by_key[ $choice['key'] ];
+				}
+			}
+			return $sorted_inputs;
+		} else {
+			return $this->inputs;
+		}
+	}
+
+	/**
+	 * Format a single Checkbox field value for export.
+	 *
+	 * @since 3.2.0
+	 *
+	 * @param mixed      $value    The raw value for $input_id, or a nested item array for whole-field values.
 	 * @param array      $entry    The entry currently being processed.
-	 * @param string     $input_id The field or input ID.
-	 * @param bool|false $use_text When processing choice based fields should the choice text be returned instead of the value.
-	 * @param bool|false $is_csv   Is the value going to be used in the .csv entries export?
-	 *
-	 * @uses GFCommon::get_label()
-	 * @uses GFCommon::selection_display()
-	 * @uses GF_Field_Checkbox::is_checkbox_checked()
+	 * @param string|int $input_id The field or input ID.
+	 * @param bool       $use_text When processing choice based fields should the choice text be returned instead of the value.
+	 * @param bool       $is_csv   Is the value going to be used in the .csv entries export?
 	 *
 	 * @return string
 	 */
-	public function get_value_export( $entry, $input_id = '', $use_text = false, $is_csv = false ) {
+	protected function format_value_export( $value, $entry, $input_id = '', $use_text = false, $is_csv = false ) {
+		if ( empty( $input_id ) ) {
+			$input_id = $this->id;
+		}
 
-		if ( empty( $input_id ) || absint( $input_id ) == $input_id ) {
+		if ( absint( $input_id ) == $input_id ) {
 
 			$selected = array();
 
@@ -633,8 +910,8 @@ class GF_Field_Checkbox extends GF_Field {
 
 				$index = (string) $input['id'];
 
-				if ( ! rgempty( $index, $entry ) ) {
-					$selected[] = GFCommon::selection_display( rgar( $entry, $index ), $this, rgar( $entry, 'currency' ), $use_text );
+				if ( ! rgempty( $index, $value ) ) {
+					$selected[] = GFCommon::selection_display( rgar( $value, $index ), $this, rgar( $entry, 'currency' ), $use_text );
 				}
 
 			}
@@ -643,13 +920,14 @@ class GF_Field_Checkbox extends GF_Field {
 
 		} else if ( $is_csv ) {
 
-			$value = $this->is_checkbox_checked( $input_id, GFCommon::get_label( $this, $input_id ), $entry );
+			$source = is_array( $value ) ? $value : array( $input_id => $value );
+			$value  = $this->is_checkbox_checked( $input_id, GFCommon::get_label( $this, $input_id ), $source );
 
 			return empty( $value ) ? '' : $value;
 
 		} else {
 
-			return GFCommon::selection_display( rgar( $entry, $input_id ), $this, rgar( $entry, 'currency' ), $use_text );
+			return GFCommon::selection_display( $value, $this, rgar( $entry, 'currency' ), $use_text );
 
 		}
 
@@ -690,11 +968,25 @@ class GF_Field_Checkbox extends GF_Field {
 
 			$choice_number = 1;
 			$count         = 1;
+			// Determine max choices to show in the form editor if Display in columns setting is enabled.
+			$max_choices = $this->enableDisplayInColumns === true || ( isset( $this->choiceAlignment ) && $this->choiceAlignment === 'columns' ) ? 10 : 5;
+
+			/**
+			 * A filter that allows for the setting of the maximum number of choices shown in
+			 * the form editor for choice based fields (radio, checkbox, image, and multiple choice).
+			 *
+			 * @since 2.9
+			 *
+			 * @param int    $max_choices_visible_count The default number of choices visible is 5.
+			 * @param object $field                     The current field object.
+			 */
+			$max_choices_count = gf_apply_filters( array( 'gform_field_choices_max_count_visible', $form_id ), $max_choices, $this );
+
 			$legacy_markup = GFCommon::is_legacy_markup_enabled( $form_id );
 
 			$tag = $legacy_markup ? 'li' : 'div';
 
-			// Add Select All choice.
+			// Add Select All choice for legacy markup.
 			if ( $this->enableSelectAll && $legacy_markup ) {
 
 				/**
@@ -754,11 +1046,23 @@ class GF_Field_Checkbox extends GF_Field {
 
 			}
 
+			$need_aria_describedby = true;
+
+			// Add select all choice for the Multiple Choice field.
+			if ( $this->type == 'multi_choice' && $this->enableSelectAll ) {
+				$this->choice_field     = new GF_Field_Multiple_Choice( $this );
+				$selected_choices_count = $this->get_selected_choices_count( $value );
+				$tabindex               = $this->get_tabindex();
+				$need_aria_describedby  = false; // We're going to add the aria-describedby attribute to the "Select All" choice, so we don't need it later on the first choice.
+
+				$choices .=  $this->choice_field->get_choice_field_select_all_markup( $value, $tabindex, $selected_choices_count );
+			}
+
 			// Loop through field choices.
 			foreach ( $this->choices as $choice ) {
 
-				// Get aria-describedby if this is the first choice
-				$aria_describedby = $choice_number === 1 ? $this->get_aria_describedby() : '';
+				$aria_describedby = ( $choice_number === 1 && $need_aria_describedby ) ? $this->get_choice_aria_describedby( $form_id ) : '';
+				$is_first_choice  = ( $choice_number === 1 );
 
 				// Hack to skip numbers ending in 0, so that 5.1 doesn't conflict with 5.10.
 				if ( $choice_number % 10 == 0 ) {
@@ -766,7 +1070,13 @@ class GF_Field_Checkbox extends GF_Field {
 				}
 
 				// Prepare input ID.
-				$input_id = $this->id . '.' . $choice_number;
+				$input_id = '';
+				if ( $this->has_persistent_choices() ) {
+					$input_id = $this->get_input_id_from_choice_key( $choice['key'] );
+				} else {
+					// Regular checkboxes field generates input IDs on the fly.
+					$input_id = $this->id . '.' . $choice_number;
+				}
 
 				if ( $is_entry_detail || $is_form_editor || $form_id == 0 ) {
 					$id = $this->id . '_' . $choice_number ++;
@@ -774,16 +1084,7 @@ class GF_Field_Checkbox extends GF_Field {
 					$id = $form_id . '_' . $this->id . '_' . $choice_number ++;
 				}
 
-				if ( ( $is_form_editor || ( ! isset( $_GET['gf_token'] ) && empty( $_POST ) ) ) && rgar( $choice, 'isSelected' ) ) {
-					$checked = "checked='checked'";
-				} elseif ( is_array( $value ) && GFFormsModel::choice_value_match( $this, $choice, rgget( $input_id, $value ) ) ) {
-					$checked = "checked='checked'";
-				} elseif ( ! is_array( $value ) && GFFormsModel::choice_value_match( $this, $choice, $value ) && ! empty( $_POST[ 'is_submit_' . $form_id ] ) ) {
-					$checked = "checked='checked'";
-				} else {
-					$checked = '';
-				}
-
+				$checked      = $this->get_checked_attribute( $choice, $value, $input_id, $form_id );
 				$tabindex     = $this->get_tabindex();
 				$choice_value = $choice['value'];
 
@@ -792,9 +1093,10 @@ class GF_Field_Checkbox extends GF_Field {
 					$choice_value .= '|' . $price;
 				}
 
-				$choice_value  = esc_attr( $choice_value );
-				$choice_markup = "<{$tag} class='gchoice gchoice_{$id}'>
-								<input class='gfield-choice-input' name='input_{$input_id}' type='checkbox'  value='{$choice_value}' {$checked} id='choice_{$id}' {$tabindex} {$disabled_text} {$aria_describedby}/>
+				$choice_value    = esc_attr( $choice_value );
+				$aria_labelledby = $is_first_choice ? $this->get_aria_labelledby( "label_{$id}" ) : '';
+				$choice_markup   = "<{$tag} class='gchoice gchoice_{$id}'>
+								<input class='gfield-choice-input' name='input_{$input_id}' type='checkbox'  value='{$choice_value}' {$checked} id='choice_{$id}' {$tabindex} {$disabled_text} {$aria_describedby} {$aria_labelledby}/>
 								<label for='choice_{$id}' id='label_{$id}' class='gform-field-label gform-field-label--type-inline'>{$choice['text']}</label>
 							</{$tag}>";
 
@@ -812,7 +1114,7 @@ class GF_Field_Checkbox extends GF_Field {
 
 				$is_admin = $is_entry_detail || $is_form_editor;
 
-				if ( $is_admin && rgget('view') != 'entry' && $count >= 5 ) {
+				if ( $is_admin && rgget('view') != 'entry' && $count >= $max_choices_count ) {
 					break;
 				}
 
@@ -823,7 +1125,7 @@ class GF_Field_Checkbox extends GF_Field {
 			$total = sizeof( $this->choices );
 
 			if ( $count < $total ) {
-				$choices .= "<{$tag} class='gchoice_total'>" . sprintf( esc_html__( '%d of %d items shown. Edit field to view all', 'gravityforms' ), $count, $total ) . "</{$tag}>";
+				$choices .= "<{$tag} class='gchoice_total'><span>" . sprintf( esc_html__( '%d of %d items shown. Edit choices to view all.', 'gravityforms' ), $count, $total ) . "</span></{$tag}>";
 			}
 
 		}
@@ -834,10 +1136,51 @@ class GF_Field_Checkbox extends GF_Field {
 		 * @since Unknown
 		 *
 		 * @param string $choices The string containing the choices to be filtered.
-		 * @param object $field   Ahe field currently being processed.
+		 * @param object $field   The field currently being processed.
 		 */
 		return gf_apply_filters( array( 'gform_field_choices', $this->formId, $this->id ), $choices, $this );
 
+	}
+
+	public function get_checked_attribute( $choice, $value, $input_id, $form_id ) {
+		$is_form_editor  = $this->is_form_editor();
+
+		if ( ( $is_form_editor || ( ! isset( $_GET['gf_token'] ) && empty( $_POST ) ) ) && rgar( $choice, 'isSelected' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
+			$checked = "checked='checked'";
+		} elseif ( is_array( $value ) && GFFormsModel::choice_value_match( $this, $choice, rgget( $input_id, $value ) ) ) {
+			$checked = "checked='checked'";
+		} elseif ( ! is_array( $value ) && GFFormsModel::choice_value_match( $this, $choice, $value ) && ! empty( $_POST[ 'is_submit_' . $form_id ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$checked = "checked='checked'";
+		} else {
+			$checked = '';
+		}
+
+		return $checked;
+	}
+
+	/**
+	 * Get the aria-describedby attribute for the first choice.
+	 *
+	 * @since  2.9.0
+	 * @access public
+	 *
+	 * @param int $form_id The current form ID.
+	 * @param array $describedby Additional describedby attribute value.
+	 *
+	 * @return string
+	 */
+	public function get_choice_aria_describedby( $form_id, $describedby = array() ) {
+		$limit_describedby = array();
+
+		if ( is_array( $describedby ) ) {
+			$limit_describedby = array_merge( $limit_describedby, $describedby );
+		}
+
+		if ( $this->get_limit_message_text() ) {
+			$limit_describedby[] = 'gfield_choice_limit_message_' . $form_id . '_' . $this->id;
+		}
+
+		return $this->get_aria_describedby( $limit_describedby );
 	}
 
 	/**
@@ -883,9 +1226,7 @@ class GF_Field_Checkbox extends GF_Field {
 
 							} else if ( $this->enablePrice ) {
 
-								$ary   = explode( '|', $entry[ $field_id ] );
-								$val   = count( $ary ) > 0 ? $ary[0] : '';
-								$price = count( $ary ) > 1 ? $ary[1] : '';
+								list( $val, $price ) = rgexplode( '|', rgar( $entry, $field_id ), 2, true );
 
 								if ( $val == $choice['value'] ) {
 									return $choice['value'];
@@ -942,13 +1283,8 @@ class GF_Field_Checkbox extends GF_Field {
 	 */
 	public function get_value_default() {
 
-		return $this->is_form_editor() ? $this->defaultValue : GFCommon::replace_variables_prepopulate( $this->defaultValue );
-
+		return $this->is_form_editor() ? $this->defaultValue : GFCommon::replace_variables_prepopulate( $this->defaultValue, false, false, false, false, false, 'html', false );
 	}
-
-
-
-
 
 	// # SANITIZATION ---------------------------------------------------------------------------------------------------
 
@@ -1007,26 +1343,19 @@ class GF_Field_Checkbox extends GF_Field {
 	public function sanitize_entry_value( $value, $form_id ) {
 
 		// If the value is an array, return an empty string.
-		if ( is_array( $value ) ) {
+		if ( is_array( $value ) || rgblank( $value ) ) {
 			return '';
 		}
 
 		// Get allowable tags for field value.
 		$allowable_tags = $this->get_allowable_tags( $form_id );
 
-		// If allowable tags are defined, strip unallowed tags.
-		if ( $allowable_tags !== true ) {
-			$value = strip_tags( $value, $allowable_tags );
-		}
+		$original_value = $value;
+		$value          = wp_kses( $value, $this->get_entry_allowed_html( $allowable_tags ) );
 
-		// Sanitize value.
-		$allowed_protocols = wp_allowed_protocols();
-		$value             = wp_kses_no_null( $value, array( 'slash_zero' => 'keep' ) );
-		$value             = wp_kses_hook( $value, 'post', $allowed_protocols );
-		$value             = wp_kses_split( $value, 'post', $allowed_protocols );
+		$this->post_entry_value_sanitization( $original_value, $value, 'wp_kses' );
 
 		return $value;
-
 	}
 
 	// # FIELD FILTER UI HELPERS ---------------------------------------------------------------------------------------
