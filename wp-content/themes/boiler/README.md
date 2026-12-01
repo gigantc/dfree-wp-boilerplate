@@ -1189,7 +1189,7 @@ Options:
 Located in `style.css` (WordPress theme header):
 
 - **Theme Name**: dFree's WP Boilerplate
-- **Version**: 4.2.0 (update in `package.json` and `style.css`)
+- **Version**: set in `style.css` only (single source of truth; `dfree_get_version()` reads it for cache busting)
 - **Text Domain**: `boiler` (used for translations)
 - **Author**: Dan Freeman
 

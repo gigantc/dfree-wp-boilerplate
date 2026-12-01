@@ -1,6 +1,6 @@
 {
   "name": "dFrees WP Boilerplate",
-  "version": "4.2.0",
+  "private": true,
   "description": "Built for Someone Special",
   "scripts": {
     "blocks:generate": "node scripts/generate-blocks-scss.js",
