@@ -23,11 +23,6 @@ else :
 $headline = get_field('hero_headline');
 $image = get_field('hero_background_image');
 
-// Community fallback image
-if (!$image && get_post_type() === 'community') {
-  $image = ['url' => get_template_directory_uri() . '/src/img/generic-community-image.png', 'alt' => get_the_title()];
-}
-
 //CTAs
 $buttons = get_field('hero_buttons');
 
@@ -52,27 +47,17 @@ $buttons = get_field('hero_buttons');
           <div class="ctas">
             <?php while (have_rows('hero_buttons')) : the_row();
               $button = get_sub_field('button');
-              $variant = $variant_raw = get_sub_field('button_type') ?: 'secondary';
+              $variant = get_sub_field('button_type') ?: 'secondary';
               $icon = get_sub_field('icon');
 
+              // one button; _hero.scss swaps it to the -dark look below $bp-md
               if ($button) :
-                // desktop variant
                 component('button', [
                   'url' => $button['url'],
                   'title' => $button['title'],
                   'target' => $button['target'] ?? '_self',
                   'variant' => $variant,
-                  'icon' => $icon,
-                  'class' => 'desktop'
-                ]);
-                // mobile variant (-dark)
-                component('button', [
-                  'url' => $button['url'],
-                  'title' => $button['title'],
-                  'target' => $button['target'] ?? '_self',
-                  'variant' => $variant . '-dark',
-                  'icon' => $icon,
-                  'class' => 'mobile'
+                  'icon' => $icon
                 ]);
               endif;
             endwhile; ?>

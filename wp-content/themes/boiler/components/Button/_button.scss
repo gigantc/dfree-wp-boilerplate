@@ -4,6 +4,59 @@
 // imports
 @use 'src/scss/variables' as v;
 
+
+//////////////////////////////////////
+// DARK VARIANT LOOKS
+// Shared with blocks that swap a button to its dark look at a breakpoint
+// (e.g. Hero), so the look lives in one place.
+
+// green background, white text
+@mixin primary-dark{
+  background-color: v.$primary;
+  color: v.$white;
+  border-color: v.$primary;
+  .icon-line svg{
+    path, circle, rect, line{
+      stroke:v.$white;
+      stroke-width:2;
+    }
+  }
+}
+
+// transparent background, green lines
+@mixin secondary-dark{
+  background-color: transparent;
+  color: v.$primary;
+  border-color: rgba(v.$black, 0.25);
+  .icon-line svg{
+    path, circle, rect, line{
+      stroke:v.$primary;
+      stroke-width:2;
+    }
+  }
+}
+
+// green text
+@mixin text-dark{
+  background-color: transparent;
+  color: v.$primary;
+  border-color: transparent;
+  padding: 5px 20px;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
+  .icon-line svg{
+    path, circle, rect, line{
+      stroke:v.$primary;
+      stroke-width:2;
+    }
+  }
+}
+
+
+//////////////////////////////////////
+// BUTTON
+
 .btn {
 	background-color: v.$white;
 	padding: 22px 40px;
@@ -55,15 +108,7 @@
 	// Primary dark variant
 	// green background, white text
 	&--primary-dark {
-		background-color: v.$primary;
-		color: v.$white;
-		border-color: v.$primary;
-    .icon-line svg{
-      path, circle, rect, line{
-        stroke:v.$white;
-        stroke-width:2;
-      }
-    }
+		@include primary-dark;
 	}
 
 	// Secondary variant
@@ -81,15 +126,7 @@
 	}
   //transparent background, green lines
   &--secondary-dark {
-		background-color: transparent;
-		color: v.$primary;
-		border-color: rgba(v.$black, 0.25);
-    .icon-line svg{
-      path, circle, rect, line{
-        stroke:v.$primary;
-        stroke-width:2;
-      }
-    }
+		@include secondary-dark;
 	}
 
 	// Text-only variant (no background)
@@ -104,12 +141,6 @@
 	}
   //green text
   &--text-dark {
-		background-color: transparent;
-		color: v.$primary;
-		border-color: transparent;
-		padding: 5px 20px;
-		text-decoration: underline;
-		text-underline-offset: 6px;
-		text-decoration-thickness: 1px;
+		@include text-dark;
 	}
 }

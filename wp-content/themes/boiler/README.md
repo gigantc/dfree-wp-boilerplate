@@ -652,10 +652,7 @@ More components coming soon! Create your own following the patterns above.
 `src/js/main.js` is bundled with esbuild:
 
 ```javascript
-// Import external libraries (if needed)
-import $ from 'jquery';
-
-// Your custom code
+// Your custom code (vanilla JS, no jQuery)
 document.addEventListener('DOMContentLoaded', () => {
   console.log('Theme loaded!');
 
@@ -683,7 +680,7 @@ The theme will automatically enqueue both JS and CSS for any registered library 
 - **Swiper** - Modern carousel/slider library
 
 **How it works:**
-1. Register libraries in `inc/functions/setup.php` using `wp_register_script()` and `wp_register_style()`
+1. Register libraries in `lib/setup.php` using `wp_register_script()` and `wp_register_style()`
 2. Add library names to block's `requires` array in `block.config.json`
 3. System automatically enqueues when block is detected on page
 4. Zero manual conditional loading needed!
@@ -692,7 +689,7 @@ The theme will automatically enqueue both JS and CSS for any registered library 
 
 **Option 1: CDN (Recommended for large libraries)**
 
-Edit `inc/functions/setup.php`:
+Edit `lib/setup.php`:
 
 ```php
 wp_enqueue_script('your-library', 'https://cdn.example.com/library.js', array(), null, true);
@@ -718,7 +715,7 @@ Each block can have its own JavaScript file that gets automatically bundled and 
 
 1. Add a `.js` file to your block folder with the same name as your block
 2. Run `npm run build` or `npm run dev`
-3. The JS gets bundled to `js/blocks/{block-name}.min.js`
+3. The JS gets bundled to `dist/js/blocks/{block-name}.min.js`
 4. WordPress automatically loads it only on pages with that block
 
 **Example**: Creating a carousel block with JavaScript:
@@ -726,27 +723,19 @@ Each block can have its own JavaScript file that gets automatically bundled and 
 **1. Create `blocks/carousels/Image Carousel/image-carousel.js`:**
 
 ```javascript
-(function($) {
-  'use strict';
-
-  $(document).ready(function() {
-    $('.block-carousel').slick({
-      dots: true,
-      infinite: true,
-      speed: 300,
-      slidesToShow: 3,
-      responsive: [
-        {
-          breakpoint: 768,
-          settings: {
-            slidesToShow: 1
-          }
-        }
-      ]
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.image-carousel .swiper').forEach((el) => {
+    new Swiper(el, {
+      slidesPerView: 1,
+      spaceBetween: 24,
+      pagination: { el: el.querySelector('.dots'), clickable: true },
+      breakpoints: { 768: { slidesPerView: 3 } },
     });
   });
-})(jQuery);
+});
 ```
+
+(Add `"requires": ["swiper"]` to the block's `block.config.json` so Swiper loads first.)
 
 **2. Run the build:**
 
@@ -757,7 +746,7 @@ npm run build
 **3. Done!** The JavaScript will:
 - Get bundled to `dist/js/blocks/image-carousel.min.js`
 - Only load on pages that use the carousel block
-- Have access to jQuery by default
+- Use vanilla JS (jQuery is not a dependency)
 - Run after DOM is ready
 - Include source maps in dev mode, excluded in production
 
@@ -1004,7 +993,7 @@ Replace `YOUR-LOCAL-DOMAIN.test` with your actual local development URL.
 
 ### Custom Image Sizes
 
-Edit `inc/functions/setup.php`:
+Edit `lib/setup.php`:
 
 ```php
 // Add custom image sizes
@@ -1200,13 +1189,13 @@ Options:
 Located in `style.css` (WordPress theme header):
 
 - **Theme Name**: dFree's WP Boilerplate
-- **Version**: 4.0.0 (update in `package.json` and `style.css`)
-- **Text Domain**: `gigantc` (used for translations)
+- **Version**: 4.2.0 (update in `package.json` and `style.css`)
+- **Text Domain**: `boiler` (used for translations)
 - **Author**: Dan Freeman
 
 ### Included Plugins
 
-- **ACF Pro** - Version 6.4.0.1 (included in theme)
+- **ACF Pro** - required plugin (currently 6.8.12), not bundled in the theme
 
 Make sure ACF Pro stays activated—the entire block system depends on it.
 

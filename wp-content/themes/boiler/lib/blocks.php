@@ -176,7 +176,7 @@ function dfree_enqueue_block_scripts() {
 		}
 
 		$js_file      = get_template_directory_uri() . '/dist/js/blocks/' . $block['slug'] . '.min.js';
-		$dependencies = array( 'jquery' );
+		$dependencies = array();
 
 		if ( ! empty( $block['requires'] ) && is_array( $block['requires'] ) ) {
 			$dependencies = array_merge( $dependencies, $block['requires'] );

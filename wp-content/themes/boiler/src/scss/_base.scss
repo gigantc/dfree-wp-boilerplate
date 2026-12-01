@@ -22,7 +22,6 @@ body{
 	background-color:v.$white;
 	color:v.$black;
 	overflow-x:hidden;
-	-webkit-overflow-scrolling: touch;
 	animation: bodyFade 0.5s forwards;
 }
 
@@ -60,10 +59,6 @@ main > section:first-of-type {
 
 // text selection styles
 ::selection {
-	background:v.$primary;
-	color:v.$white;
-}
-::-moz-selection {
 	background:v.$primary;
 	color:v.$white;
 }

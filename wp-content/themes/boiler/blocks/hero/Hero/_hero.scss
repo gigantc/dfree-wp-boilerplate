@@ -3,6 +3,7 @@
 
 //imports
 @use 'src/scss/variables' as v;
+@use 'components/Button/button' as btn;
 
 .hero{
   position:relative;
@@ -16,10 +17,6 @@
 
   //text selection styles
   ::selection {
-    background: v.$light-gray;
-    color:v.$primary;
-  }
-  ::-moz-selection {
     background: v.$light-gray;
     color:v.$primary;
   }
@@ -55,8 +52,8 @@
             to top,
             v.$primary 0%,
             v.$primary 10%,
-            rgba(255, 255, 255, 0) 50%,
-            rgba(255, 255, 255, 0) 100%
+            rgba(v.$white, 0) 50%,
+            rgba(v.$white, 0) 100%
           );
       }
       img{
@@ -100,8 +97,6 @@
           width:100%;
           margin:0px 0px 25px 0px;
         }
-        .desktop{display:inline-flex; visibility:visible;}
-        .mobile{display:none; visibility:hidden;}
 
         //very special edge case for the search white logo
         .btn--secondary.btn--has-icon{
@@ -119,8 +114,11 @@
           flex-direction:column;
           gap:24px;
           a{margin:0px;}
-          .desktop{display:none; visibility:hidden;}
-          .mobile{display:inline-flex; visibility:visible;}
+
+          // buttons sit on a light band here, so swap to the -dark looks
+          .btn{ @include btn.primary-dark; }
+          .btn--secondary{ @include btn.secondary-dark; }
+          .btn--text{ @include btn.text-dark; }
         }
       }
     }

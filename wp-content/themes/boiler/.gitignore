@@ -1,15 +1,9 @@
 # Dependencies
 node_modules/
 
-# Build outputs
-css/*.css
-css/*.map
-js/*.min.js
-js/*.map
-js/libs/*.min.js
-js/libs/*.map
-js/blocks/*.min.js
-js/blocks/*.map
+# Build outputs (compiled dist/ is committed for deploys; source maps are dev-only)
+dist/**/*.map
+.temp-main-entry.js
 
 # Generated files
 blocks/manifest.json

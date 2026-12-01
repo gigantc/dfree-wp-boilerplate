@@ -67,22 +67,17 @@ add_action( 'admin_menu', 'dfree_remove_menu', 9999 );
 
 
 // Admin sidebar icons
+// Add per-CPT icons as needed: #adminmenu #menu-posts-{cpt} div.wp-menu-image::before {content:'\f231';}
 function dfree_replace_admin_menu_icons_css() {
 	?>
 	<style>
-	#adminmenu #toplevel_page_social-accounts div.wp-menu-image::before {content:'\f237';}
-	#adminmenu #menu-posts-location div.wp-menu-image::before {content:'\f231';}
 	#adminmenu #menu-users div.wp-menu-image::before {content:'\f307';}
-	#adminmenu #menu-posts-project div.wp-menu-image::before {content:'\f308';}
 	#adminmenu #menu-media div.wp-menu-image::before {content:'\f306';}
 	#adminmenu #menu-posts div.wp-menu-image::before {content:'\f488';}
 	#adminmenu #toplevel_page_edit-post_type-acf-field-group div.wp-menu-image::before {content:'\f511';}
 	#adminmenu #menu-dashboard div.wp-menu-image::before {content:'\f154';}
 	#adminmenu #menu-settings div.wp-menu-image::before {content:'\f111';}
 	#adminmenu #collapse-button div::after {content:'\f341';}
-	#adminmenu #menu-posts-locations div.wp-menu-image::before {content:'\f231';}
-	#adminmenu #menu-posts-people div.wp-menu-image::before {content:'\f338';}
-	#adminmenu #toplevel_page_social-contact div.wp-menu-image::before {content:'\f237';}
 	</style>
 	<?php
 }

@@ -145,8 +145,8 @@ Located in `lib/block-registry.php` and `lib/blocks.php`:
 - `my_plugin_block_categories()` - Creates categories from registry cache
 - `acf_allowed_block_types()` - Controls which blocks appear in the editor using registry
 
-### Block Editor (WP 7.0 / ACF v3)
-WordPress 7.0 iframes the post editor; all ACF blocks are registered as **version 3**. Key points:
+### Block Editor (WP 7.x / ACF v3)
+WordPress 7.0+ iframes the post editor; all ACF blocks are registered as **version 3**. Key points:
 
 - **Editing model**: fields are edited in the **expanded editor** (not in-canvas — ACF removed in-canvas edit mode under the iframe). The canvas shows a styled, **non-interactive** preview. Inspector fields are hidden via `hide_fields_in_sidebar`.
 - **Registration** (`lib/blocks.php`): `add_filter('acf/blocks/default_block_version', fn() => 3)`; per-block `hide_fields_in_sidebar => true`, `expanded_editor_button_text => 'Edit ' . $title`, `supports => ['align' => false, 'html' => false]`.
@@ -520,7 +520,7 @@ The system automatically enqueues both JS and CSS for required libraries when th
 - Each block can have its own JS file (e.g., `carousel.js`)
 - Gets bundled to `dist/js/blocks/{block-name}.min.js`
 - Only loads when the block is present on the page
-- Has access to jQuery by default
+- Vanilla JS only; jQuery is not a dependency
 - Source maps in dev mode only
 
 ## Block SCSS Standards
@@ -704,7 +704,7 @@ The theme uses **automatic script and style loading** based on block requirement
 **Always Loaded:**
 - `libs.min.js` - Core libraries (Modernizr)
 - `main.min.js` - Theme JavaScript
-- jQuery (WordPress default)
+- No jQuery: theme scripts don't depend on it, so it only loads if a plugin enqueues it
 
 **Block-Specific JavaScript (Auto-Loaded):**
 The theme automatically enqueues block JavaScript files when blocks are present on the page:
@@ -864,7 +864,7 @@ add_filter( 'register_post_type_args', 'dfree_cpt_block_templates', 20, 2 );
 ## Important Notes
 
 - ACF Pro must be installed
-- Targets WordPress 7.0 (iframed editor; all blocks registered as ACF v3 — see Block Editor section)
+- Targets WordPress 7.0+ (currently 7.1.5; iframed editor; all blocks registered as ACF v3 — see Block Editor section)
 - Theme text domain is `boiler`
 - Custom image sizes registered: `dfree_card` (800w), `dfree_hero` (2000w), `dfree_square` (800x800 cropped)
 - `main.css` is loaded on the frontend and into the editor **iframe** (via `enqueue_block_assets`); the admin chrome loads only `admin.css`

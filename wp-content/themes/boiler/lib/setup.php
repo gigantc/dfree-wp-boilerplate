@@ -72,10 +72,10 @@ function dfree_scripts() {
 	wp_enqueue_style( 'dfree-style', get_stylesheet_uri() );
 	wp_enqueue_style( 'dfree-main-style', get_template_directory_uri() . '/dist/css/main.css', array(), dfree_get_version(), 'screen' );
 
-	wp_enqueue_script( 'dfree-js', get_template_directory_uri() . '/dist/js/main.min.js', array( 'jquery' ), dfree_get_version(), true );
+	wp_enqueue_script( 'dfree-js', get_template_directory_uri() . '/dist/js/main.min.js', array(), dfree_get_version(), true );
 
 	// Libs (Modernizr)
-	wp_register_script( 'libs', get_template_directory_uri() . '/dist/js/libs/libs.min.js', array( 'jquery' ), dfree_get_version(), true );
+	wp_register_script( 'libs', get_template_directory_uri() . '/dist/js/libs/libs.min.js', array(), dfree_get_version(), true );
 	wp_enqueue_script( 'libs' );
 
 	// Register GSAP for auto-loading via block requirements
@@ -83,7 +83,7 @@ function dfree_scripts() {
 	wp_register_script( 'scrolltrigger', 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/ScrollTrigger.min.js', array( 'gsap' ), '3.13.0', true );
 
 	// Register Swiper for conditional loading
-	wp_register_script( 'swiper', 'https://cdnjs.cloudflare.com/ajax/libs/Swiper/11.0.5/swiper-bundle.min.js', array( 'jquery' ), '11.0.5', true );
+	wp_register_script( 'swiper', 'https://cdnjs.cloudflare.com/ajax/libs/Swiper/11.0.5/swiper-bundle.min.js', array(), '11.0.5', true );
 	wp_register_style(  'swiper', 'https://cdnjs.cloudflare.com/ajax/libs/Swiper/11.0.5/swiper-bundle.min.css', array(), '11.0.5' );
 
 	// Auto-load libraries based on blocks present on page
