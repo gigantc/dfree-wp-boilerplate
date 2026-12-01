@@ -36,15 +36,15 @@ $cta_variants = ['primary-dark', 'secondary-dark', 'text-dark'];
       <?php if ($ctas) : ?>
         <div class="ctas">
           <?php foreach ($ctas as $index => $cta) :
-            $cta_link = $cta['link'] ?? null;
+            $cta_link = dfree_link($cta['link'] ?? null);
             $cta_icon = $cta['icon'] ?? null;
-            if (!$cta_link || !is_array($cta_link)) continue;
+            if (!$cta_link['url']) continue;
             $variant = $cta_variants[$index] ?? 'text';
           ?>
             <?php component('button', [
               'url'     => $cta_link['url'],
               'title'   => $cta_link['title'],
-              'target'  => $cta_link['target'] ?? '_self',
+              'target'  => $cta_link['target'],
               'variant' => $variant,
               'icon'    => $cta_icon ?: '',
             ]); ?>

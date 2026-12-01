@@ -27,6 +27,8 @@ add_action( 'acf/init', function() {
 		'menu_slug'  => 'global-blocks',
 		'capability' => 'edit_posts',
 		'redirect'   => false,
+		'icon_url'   => 'dashicons-screenoptions',
+		'position'   => 30,
 	) );
 
 	// Add additional options pages here as needed:
@@ -36,5 +38,7 @@ add_action( 'acf/init', function() {
 	//   'menu_slug'  => 'navigation',
 	//   'capability' => 'edit_posts',
 	//   'redirect'   => false,
+	//   'icon_url'   => 'dashicons-menu',
+	//   'position'   => 31,
 	// ) );
 } );

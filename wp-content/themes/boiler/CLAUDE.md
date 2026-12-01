@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Developer docs:** the VitePress site lives in `docs/`. Run `npm run docs:dev` to read it.
+
 ## WordPress Block Development Standards
 
 These rules apply to all block, component, and section work in this theme.
@@ -196,6 +198,9 @@ JS   → esbuild (bundle + minify) → JS
    - `lib/section-registry.php` - Section registry with caching (for CPT singles)
    - `lib/sections.php` - Section rendering functions (`single()` helper)
    - `lib/acf.php` - ACF options pages
+   - `lib/analytics.php` - Production-only GTM (`DFREE_GTM_ID`, `dfree_gtm_enabled()`); hosts listed in `dfree_is_production()` (`lib/helpers.php`)
+   - `lib/fonts.php` - Font faces config; preload links, `@font-face` and editor iframe CSS
+   - `lib/redirects.php` - Legacy root-slug 404 redirects (no-op until post types are listed)
 
 ### SCSS Architecture
 Main entry point: `src/scss/main.scss`
@@ -216,10 +221,9 @@ All block, component, and single styles in `_*.scss` partials are automatically 
 The boilerplate ships with the **system font stack** (defined in `$font-stack` in `_variables.scss`). To add a custom self-hosted font:
 
 1. Drop the woff2 file into `/src/fonts/`
-2. Add an `@font-face` declaration in `_fonts.scss`
+2. Add a face (family, weight, style, file, preload) to the array in `dfree_font_faces()` in `lib/fonts.php`. It prints the preload links and `@font-face` CSS on the front end and injects the same CSS into the block editor iframe. Don't declare `@font-face` in `_fonts.scss`.
 3. Update `$font-stack` in `_variables.scss` to use the new family
-4. (Optional) Preload the critical weight in `lib/setup.php` via a `wp_head` action
-5. Run `npm run build`
+4. Run `npm run build`
 
 ### Responsive Images
 
@@ -853,6 +857,9 @@ add_filter( 'register_post_type_args', 'dfree_cpt_block_templates', 20, 2 );
   setup.php             ← Theme setup, scripts/styles enqueuing
   admin.php             ← Admin customizations
   acf.php               ← ACF options pages
+  analytics.php         ← Production-only GTM
+  fonts.php             ← Font faces, preload, @font-face
+  redirects.php         ← Legacy root-slug redirects
   block-registry.php    ← Block manifest & caching
   blocks.php            ← Block registration
   component-registry.php ← Component manifest & caching

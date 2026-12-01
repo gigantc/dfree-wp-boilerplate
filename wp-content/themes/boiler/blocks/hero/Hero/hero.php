@@ -46,16 +46,16 @@ $buttons = get_field('hero_buttons');
         <?php if (have_rows('hero_buttons')) : ?>
           <div class="ctas">
             <?php while (have_rows('hero_buttons')) : the_row();
-              $button = get_sub_field('button');
+              $button = dfree_link(get_sub_field('button'));
               $variant = get_sub_field('button_type') ?: 'secondary';
               $icon = get_sub_field('icon');
 
               // one button; _hero.scss swaps it to the -dark look below $bp-md
-              if ($button) :
+              if ($button['url']) :
                 component('button', [
                   'url' => $button['url'],
                   'title' => $button['title'],
-                  'target' => $button['target'] ?? '_self',
+                  'target' => $button['target'],
                   'variant' => $variant,
                   'icon' => $icon
                 ]);

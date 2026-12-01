@@ -100,14 +100,43 @@ function acf_allowed_block_types( $allowed_blocks, $block_editor_context ) {
 		$blocks[] = 'acf/' . $block['slug'];
 	}
 
-	// Restrict blocks for specific post types or pages here if needed
-	// if ( $post->post_type == 'documents' ) {
-	//   $blocks = array( 'acf/document-download' );
+	// (i) Blocks restricted to specific post types: skip them in the default
+	// list, then add them back only for the post type that should have them.
+	// $restricted_blocks = array(
+	//   'acf/example-only-block',
+	// );
+	// $blocks = array_values( array_diff( $blocks, $restricted_blocks ) );
+
+	// (ii) Curated block list for a post type
+	// if ( $post && $post->post_type === 'documents' ) {
+	//   $blocks = array(
+	//     'acf/headline',
+	//     'acf/text-block',
+	//     'acf/example-only-block',
+	//   );
 	// }
 
 	return $blocks;
 }
 add_filter( 'allowed_block_types_all', 'acf_allowed_block_types', 10, 2 );
+
+
+//////////////////////////////////////
+// CPT BLOCK TEMPLATES
+// Default blocks pre-filled for new posts of a CPT. ACF Pro's CPT UI doesn't
+// expose WP's 'template' arg, so it's added here via filter. No-op until a
+// CPT is listed.
+function dfree_cpt_block_templates( $args, $post_type ) {
+	// if ( $post_type === 'your-cpt' ) {
+	//   $args['template'] = array(
+	//     array( 'acf/hero' ),
+	//     array( 'acf/text-block' ),
+	//   );
+	// }
+
+	return $args;
+}
+add_filter( 'register_post_type_args', 'dfree_cpt_block_templates', 20, 2 );
 
 
 //////////////////////////////////////

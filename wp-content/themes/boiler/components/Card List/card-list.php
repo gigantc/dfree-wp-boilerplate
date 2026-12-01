@@ -53,10 +53,11 @@ if ($icon) {
 }
 
 // Process CTA link
-$url        = $link['url']    ?? '';
-$target     = $link['target'] ?? '_self';
-$link_title = $link['title']  ?? '';
-$has_link   = $link && $url && $link_title;
+$link       = dfree_link($link);
+$url        = $link['url'];
+$target     = $link['target'];
+$link_title = $link['title'];
+$has_link   = $url && $link_title;
 ?>
 
 <div class="card-list<?= $has_border ? ' card-list--border' : '' ?>">

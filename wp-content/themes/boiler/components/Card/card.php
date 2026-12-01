@@ -55,17 +55,13 @@ if ($icon) {
 
 
 // Process link
-$url = '';
-$target = '_self';
-$link_title = '';
-if ($link) {
-	$url = $link['url'] ?? '';
-	$target = $link['target'] ?? '_self';
-	$link_title = $link['title'] ?? '';
-}
+$link = dfree_link($link);
+$url = $link['url'];
+$target = $link['target'];
+$link_title = $link['title'];
 
 // Determine if we need a link wrapper
-$has_link = $link && $url;
+$has_link = (bool) $url;
 $wrap_in_link = $has_link && $full_card_link;
 ?>
 

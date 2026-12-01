@@ -3,6 +3,61 @@
  * Admin dashboard customizations
  */
 
+//////////////////////////////////////
+// DISABLE COMMENTS ENTIRELY
+// No editor surface, no front-end form, no bot target.
+// Delete this whole section if a site needs comments.
+
+// Remove comment support from every post type (existing and future)
+add_action( 'init', function() {
+	foreach ( get_post_types() as $post_type ) {
+		if ( post_type_supports( $post_type, 'comments' ) ) {
+			remove_post_type_support( $post_type, 'comments' );
+			remove_post_type_support( $post_type, 'trackbacks' );
+		}
+	}
+}, 100 );
+
+// Force comments and pings closed regardless of stored post meta
+add_filter( 'comments_open', '__return_false', 20, 2 );
+add_filter( 'pings_open', '__return_false', 20, 2 );
+
+// Hide any existing comments from being returned
+add_filter( 'comments_array', '__return_empty_array', 10, 2 );
+
+// Remove Comments menu page for ALL users
+add_action( 'admin_menu', function() {
+	remove_menu_page( 'edit-comments.php' );
+	remove_submenu_page( 'options-general.php', 'options-discussion.php' );
+}, 9999 );
+
+// Redirect anyone trying to load the comments admin pages directly
+add_action( 'admin_init', function() {
+	global $pagenow;
+	if ( $pagenow === 'edit-comments.php' || $pagenow === 'options-discussion.php' ) {
+		wp_safe_redirect( admin_url() );
+		exit;
+	}
+	// Remove comment metaboxes from any post edit screens
+	remove_meta_box( 'commentstatusdiv', null, 'normal' );
+	remove_meta_box( 'commentsdiv', null, 'normal' );
+	remove_meta_box( 'trackbacksdiv', null, 'normal' );
+} );
+
+// Remove the Comments item from the admin toolbar (front end + admin)
+add_action( 'admin_bar_menu', function( $wp_admin_bar ) {
+	$wp_admin_bar->remove_node( 'comments' );
+}, 999 );
+
+// Block pingbacks/trackbacks at XML-RPC to remove that bot vector
+add_filter( 'xmlrpc_methods', function( $methods ) {
+	unset( $methods['pingback.ping'], $methods['pingback.extensions.getPingbacks'] );
+	return $methods;
+} );
+
+
+//////////////////////////////////////
+// DASHBOARD
 // Remove unnecessary dashboard widgets
 function dfree_remove_dashboard_meta() {
 	remove_meta_box( 'dashboard_plugins', 'dashboard', 'normal' );
@@ -64,6 +119,19 @@ function dfree_remove_menu() {
 	}
 }
 add_action( 'admin_menu', 'dfree_remove_menu', 9999 );
+
+
+// Reorder the admin sidebar: listed items first, everything else stays default.
+// Uncomment and adjust per site.
+// add_filter( 'custom_menu_order', '__return_true' );
+// add_filter( 'menu_order', function( $menu_order ) {
+// 	return array(
+// 		'index.php',                    // Dashboard
+// 		'edit.php?post_type=page',      // Pages
+// 		'edit.php?post_type=news',      // News (example CPT)
+// 		'upload.php',                   // Media
+// 	);
+// } );
 
 
 // Admin sidebar icons

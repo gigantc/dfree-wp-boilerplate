@@ -1,15 +1,9 @@
 //////////////////////////////////////
 // FONTS
 
-// Boilerplate uses the system font stack defined in $font-stack (_variables.scss).
-// To add a custom self-hosted font, drop the woff2 file into /src/fonts/ and add a
-// declaration here, then update $font-stack in _variables.scss to use the family.
+// Fonts are declared in PHP, not here: see lib/fonts.php. It prints the preload
+// links and @font-face rules on the front end and injects the same CSS into the
+// block editor iframe, so one config array covers both.
 //
-// Example:
-// @font-face {
-//   font-display: swap;
-//   font-family: 'YourFont';
-//   font-style: normal;
-//   font-weight: 400;
-//   src: url('../../src/fonts/yourfont-regular.woff2') format('woff2');
-// }
+// The boilerplate ships with the system font stack defined in $font-stack
+// (_variables.scss). After adding a face in lib/fonts.php, update $font-stack.

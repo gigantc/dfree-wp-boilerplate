@@ -157,6 +157,14 @@ add_filter( 'upload_mimes', 'dfree_mime_types' );
 
 
 /**
+ * Allow sms: and tel: protocols so ACF Link fields store them as proper arrays
+ */
+add_filter( 'kses_allowed_protocols', function( $protocols ) {
+	return array_unique( array_merge( $protocols, array( 'sms', 'tel' ) ) );
+} );
+
+
+/**
  * Add post slug to body class — creates a {post_type}-{slug} body class
  */
 function dfree_add_slug_body_class( $classes ) {

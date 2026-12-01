@@ -26,6 +26,45 @@ function dfree_is_development() {
 }
 
 /**
+ * Check if we're being served from a production host
+ *
+ * Explicit allowlist (not "anything that isn't dev"), so staging and preview
+ * environments never count as production. Empty by default: add the live
+ * hostnames at launch.
+ *
+ * @return bool True if the current host is in the production list
+ */
+function dfree_is_production() {
+	$production_hosts = array(
+		// 'example.com',
+		// 'www.example.com',
+	);
+
+	$host = strtolower( $_SERVER['HTTP_HOST'] ?? '' );
+	return in_array( $host, $production_hosts, true );
+}
+
+/**
+ * Normalize an ACF link value
+ *
+ * ACF Link fields return an array, but a field can also hand back a plain URL
+ * string (or nothing). Always returns the same three keys so templates never
+ * have to branch on the shape.
+ *
+ * @param array|string|null $link ACF link array, URL string, or empty
+ * @return array ['url' => string, 'title' => string, 'target' => string]
+ */
+function dfree_link($link) {
+	$is_array = is_array($link);
+
+	return [
+		'url'    => $is_array ? ($link['url'] ?? '') : (is_string($link) ? $link : ''),
+		'title'  => $is_array ? ($link['title'] ?? '') : '',
+		'target' => $is_array && !empty($link['target']) ? $link['target'] : '_self',
+	];
+}
+
+/**
  * Responsive image output from an ACF image array
  *
  * Uses wp_get_attachment_image() to generate proper srcset/sizes attributes.

@@ -6,6 +6,25 @@
 // Import variables and utilities
 @use 'variables' as v;
 
+// Swap the WordPress logo in the admin bar for the site logo. Drop the image
+// in /src/img/, point the url() at it and uncomment.
+// #wpadminbar #wp-admin-bar-wp-logo > .ab-item .ab-icon{
+//   &::before{
+//     content:'';
+//     display:block;
+//     width:20px;
+//     height:20px;
+//     margin-top:1px;
+//     background:url('/wp-content/themes/boiler/src/img/site-mark.svg') no-repeat center / contain;
+//     color:transparent;
+//     font-family:inherit;
+//   }
+// }
+// #wpadminbar #wp-admin-bar-wp-logo > .ab-item{
+//   width:auto;
+//   padding:0px 12px;
+// }
+
 // rem units resolve against the iframe's own <html>, not .editor-styles-wrapper.
 // Set the theme's 10px rem base (62.5%) on the iframe root so rem-based type
 // renders at the correct size — mirrors `.bdhwk` (on <html>) on the front end.

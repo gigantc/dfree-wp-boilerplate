@@ -11,6 +11,10 @@ components/manifest.json
 singles/manifest.json
 src/scss/_blocks.scss
 
+# VitePress docs build output
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+
 # OS files
 .DS_Store
 Thumbs.db
